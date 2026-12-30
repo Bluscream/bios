@@ -12,6 +12,7 @@
   <header>
     <a class="brand" href="../">BIOS guide</a>
     <div class="board" id="board">MSI MAG B460 TOMAHAWK (MS-7C81), BIOS E7C81IMS.160</div>
+    <nav class="nav" aria-label="Pages"><a href="../">Settings</a><a href="../manuals/">Manuals</a></nav>
     <div class="header-actions"><button id="btnTheme" class="btn btn-ghost btn-icon-text" aria-label="Switch between light and dark mode">☾</button></div>
   </header>
   <main class="container">
@@ -26,10 +27,11 @@
         <ol>
           <li>Wait a few minutes first. After a memory change the PC may restart several times on its own.</li>
           <li>Switch the PC off and pull the power cable.</li>
-          <li>Look in the manual of your board for "Clear CMOS". It is usually two pins that you connect for some seconds, or a button.</li>
+          <li>Use the "Clear CMOS" jumper JBAT1: <a href="../manuals/E7C81v1.2.pdf#page=37">manual, page 37</a> (<a href="../manuals/M7C81v1.2-EURO.pdf#page=75">auf Deutsch, Seite 75</a>). Another board has it in another place.</li>
           <li>Without such pins: take out the round battery on the board for a few minutes, then put it back.</li>
           <li>Plug the power in and start. Set the settings you need again, for example the disk mode.</li>
         </ol>
+        <p>More help: <a href="../manuals/E7C81v1.2.pdf#page=68">Troubleshooting, page 68</a>.</p>
         <p>Do you use BitLocker? Have the recovery key ready, Windows may ask for it.</p>
       </details>
     </aside>

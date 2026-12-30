@@ -24,6 +24,9 @@ const address = (fw, link) => `${encodeURIComponent(fw.id)}/${link}`;
 /** @param {Firmware} fw */
 const title = (fw) => [h('strong', {}, fw.board), h('span', { class: 'hint' }, `${fw.boardCode} · BIOS ${fw.id} · ${fw.biosDate}`)];
 
+/** @param {Firmware} fw */
+const manual = (fw) => fw.manual && h('p', { class: 'manual' }, h('a', { href: `manuals/#${encodeURIComponent(fw.manual.id)}` }, 'Manual of this board'));
+
 /** @param {Firmware[]} firmwares @param {Choice[]} choices */
 function boardList(firmwares, choices) {
   if (!choices.length) {
@@ -35,7 +38,7 @@ function boardList(firmwares, choices) {
   const bad = checked.filter((c) => c.fails.length);
   return [
     h('p', { class: 'hint' }, 'The BIOS version is on the first page of the BIOS. In Windows it is in the System Information app.'),
-    good.length ? h('ul', { class: 'cards' }, ...good.map(({ fw, works }) => h('li', {}, h('a', { class: 'panel card', href: address(fw, writeLink(works)) }, ...title(fw), h('span', { class: 'go' }, 'Open guide ›')))))
+    good.length ? h('ul', { class: 'cards' }, ...good.map(({ fw, works }) => h('li', {}, h('a', { class: 'panel card', href: address(fw, writeLink(works)) }, ...title(fw), h('span', { class: 'go' }, 'Open guide ›')), manual(fw))))
       : h('p', {}, choices.length > 1 ? 'No board in this guide can change all of this.' : 'No board in this guide can change this.'),
     ...(bad.length ? [h('h3', { class: 'divider' }, 'Not possible on these boards, or only in part'), h('ul', { class: 'cards' }, ...bad.map(({ fw, works, fails }) => h('li', { class: 'panel card off' },
       ...title(fw),

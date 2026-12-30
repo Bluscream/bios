@@ -16,6 +16,8 @@ A board's `data.json` holds what it can change in `settings`. `locked` holds kno
 
 ## Development
 
+Each board's manual is in `manuals/`, an unchanged copy of the maker's file, listed in `manuals/manuals.json`.
+
 Static files without a build step; GitHub Pages serves the `master` branch.
 
 ```sh

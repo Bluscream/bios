@@ -16,8 +16,9 @@
  * @typedef {{
  *   id: string, vendor: string, board: string, boardCode: string, biosDate: string, enterKey: string,
  *   images: Record<string, { src: string, w: number, h: number }>, menus: Record<string, Menu>,
- *   risks: Record<string, string>, settings: Setting[], locked?: Setting[]
+ *   risks: Record<string, string>, settings: Setting[], locked?: Setting[], manual?: Manual
  * }} Firmware
+ * @typedef {{ id: string, enter: number, clearCmos: number, menus: Record<string, number | null>, settings: Record<string, number> }} Manual pages of the PDF; null: this menu and those in it are not explained
  *
  * @typedef {{ setting: Setting, value: string | null }} Choice value is null when the setting has none or none was given
  * @typedef {{ kind: 'unknown-setting' | 'unknown-value' | 'missing-value' | 'ambiguous' | 'alone' | 'locked', input: string, setting?: Setting, suggestions: Setting[] }} Problem
@@ -199,6 +200,18 @@ export function readLink(fw, hash) {
 
 /** @param {Choice[]} choices */
 export const writeLink = (choices) => `#${choices.map((c) => c.setting.id + (c.value === null ? '' : `=${/^[\d.]+$/.test(c.value) ? c.value : slug(c.value)}`)).join('&')}`;
+
+/** The page of the manual about a setting, or about its menu. @param {Firmware} fw @param {Setting} setting @returns {number | null} */
+export function manualPage(fw, setting) {
+  if (!fw.manual) return null;
+  const own = fw.manual.settings[setting.id];
+  if (own) return own;
+  for (const id of menuPath(fw, setting.menu).reverse()) {
+    const page = fw.manual.menus[id];
+    if (page !== undefined) return page;
+  }
+  return null;
+}
 
 /** Order of the BIOS menus, so that nobody walks the same way twice. @param {Firmware} fw @param {Choice[]} choices */
 function inMenuOrder(fw, choices) {
