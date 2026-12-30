@@ -7,12 +7,12 @@
  * @typedef {{ id: string, value: string, why: 'grey' | 'hidden' | 'fixed' }} Need fixed: grey or missing, the BIOS only says "not available"
  * @typedef {'choice' | 'number' | 'voltage' | 'switch' | 'direct' | 'pick' | 'action'} Kind
  * @typedef {{
- *   id: string, name: string, menu: string, kind: Kind, at: Place[], options?: string[], min?: number, max?: number,
+ *   id: string, key?: string, short?: Record<string, string>, name: string, menu: string, kind: Kind, at: Place[], options?: string[], min?: number, max?: number,
  *   list?: { image: string, boxes: Record<string, Box>, of?: string }, question?: { image: string, box: Box }, risk?: string,
  *   about?: string, note?: string, after?: string, save?: boolean, needs?: Need,
  *   aliases?: string[], amd?: string[], intel?: string[], similar?: string[], valueAliases?: Record<string, string[]>,
  *   state?: 'hidden' | 'unsupported', where?: string
- * }} Setting list.of: the picture shows the equal list of this other setting; amd, intel: what boards for these processors call it; similar: only comparable, found by the search but never by a link; state: why nobody can change it; where: its menu, only in the list of all boards
+ * }} Setting key: its name in links, the same on every board; short: the names of the options in links; list.of: the picture shows the equal list of this other setting; amd, intel: what boards for these processors call it; similar: only comparable, found by the search but never by a link; state: why nobody can change it; where: its menu, only in the list of all boards
  * @typedef {{
  *   id: string, vendor: string, board: string, boardCode: string, biosDate: string, enterKey: string,
  *   images: Record<string, { src: string, w: number, h: number }>, menus: Record<string, Menu>,
@@ -104,7 +104,7 @@ export function search(fw, query) {
   if (!words.length) return [];
   return fw.settings
     .map((setting) => {
-      const names = [...namesOf(setting), ...(setting.similar ?? [])];
+      const names = [...namesOf(setting), ...(setting.key ? [setting.key] : []), ...(setting.similar ?? [])];
       const compacts = names.map(compact);
       const all = `${compacts.join(' ')} ${compact(menuText(fw, setting.menu))} ${plain(`${setting.about ?? ''} ${setting.about ? t(setting.about) : ''}`)}`;
       let score = 0;
@@ -139,15 +139,20 @@ export function suggest(fw, input) {
     .map((r) => r.setting);
 }
 
-/** All settings a name can stand for: usually one, more when two menus use the same name. @param {Firmware} fw @param {string} name */
+/** All settings a name in a link can stand for, a short key or any longer name: usually one, more when two menus use the same name. @param {Firmware} fw @param {string} name */
 export function findSettings(fw, name) {
   const wanted = compact(name);
   if (!wanted) return [];
+  const short = fw.settings.filter((s) => s.key === wanted);
+  if (short.length === 1) return short;
   const exact = fw.settings.filter((s) => compact(s.id) === wanted || compact(`${menuText(fw, s.menu)} ${s.name}`) === wanted || compact(`${menu(fw, s.menu).name} ${s.name}`) === wanted);
   if (exact.length === 1) return exact;
   const byName = fw.settings.filter((s) => compact(s.name) === wanted);
   return byName.length ? byName : fw.settings.filter((s) => namesOf(s).some((a) => compact(a) === wanted));
 }
+
+/** True when the input ends in the middle of a number of the option. @param {string} option @param {string} input */
+const cutsNumber = (option, input) => slug(option).startsWith(slug(input)) && /^\d\d/.test(slug(option).slice(slug(input).length - 1));
 
 /** The exact value as the BIOS writes it, or null. @param {Setting} setting @param {string} input @returns {string | null} */
 export function findValue(setting, input) {
@@ -160,14 +165,15 @@ export function findValue(setting, input) {
   }
   const options = setting.options ?? [];
   const wanted = compact(input);
-  const exact = options.find((o) => compact(o) === wanted) ?? options.find((o) => setting.valueAliases?.[o]?.some((a) => compact(a) === wanted));
+  const small = input.trim().toLowerCase();
+  const exact = options.find((o) => compact(o) === wanted) ?? options.find((o) => setting.short?.[o] === small) ?? options.find((o) => setting.valueAliases?.[o]?.some((a) => compact(a) === wanted));
   if (exact) return exact;
   const group = [ON, OFF].find((g) => g.includes(wanted));
   if (group) {
     const same = group === ON ? ['on', 'enabled'] : ['off', 'disabled'];
     return options.find((o) => [o, ...(setting.valueAliases?.[o] ?? [])].some((n) => same.includes(compact(n)))) ?? null;
   }
-  const starting = wanted ? options.filter((o) => compact(o).startsWith(wanted)) : [];
+  const starting = wanted ? options.filter((o) => compact(o).startsWith(wanted) && !cutsNumber(o, input)) : []; // C1 is not the start of C10
   return starting.length === 1 ? starting[0] ?? null : null;
 }
 
@@ -215,8 +221,11 @@ export function readLink(fw, hash) {
   return { choices, problems };
 }
 
-/** @param {Choice[]} choices */
-export const writeLink = (choices) => `#${choices.map((c) => c.setting.id + (c.value === null ? '' : `=${/^[\d.]+$/.test(c.value) ? c.value : slug(c.value)}`)).join('&')}`;
+/** The value as links write it. @param {Setting} setting @param {string} value */
+const shortValue = (setting, value) => setting.short?.[value] ?? (/^[\d.]+$/.test(value) ? value : slug(value));
+
+/** The shortest link for some choices; readLink also takes the long names of older links. @param {Choice[]} choices */
+export const writeLink = (choices) => `#${choices.map(({ setting, value }) => (setting.key ?? setting.id) + (value === null ? '' : `=${shortValue(setting, value)}`)).join('&')}`;
 
 /** The places in the manuals about a setting, or else about its menu. @param {Firmware} fw @param {Setting} setting @returns {Ref[]} */
 export function manualFor(fw, setting) {

@@ -2,7 +2,7 @@
 import { byId, getJson, h, rich, wireHeader } from './dom.js';
 import { showBrowse } from './browse-view.js';
 import { showGuide } from './guide-view.js';
-import { readLink } from './guide.js';
+import { readLink, writeLink } from './guide.js';
 import { t } from './i18n.js';
 import { manualButton } from './manual-view.js';
 
@@ -35,8 +35,10 @@ function show(fw, resume) {
   running = new AbortController();
   const { choices, problems } = readLink(fw, location.hash);
   const view = { fw, app, signal: running.signal };
-  if (choices.length && !problems.length) showGuide(view, choices, resume);
-  else showBrowse(view, choices, problems);
+  if (choices.length && !problems.length) {
+    history.replaceState(history.state, '', writeLink(choices)); // an older long link becomes the short one
+    showGuide(view, choices, resume);
+  } else showBrowse(view, choices, problems);
 }
 
 /** True after a reload or a step back to this page, false when a link was opened. Browsers that cannot tell count as a reload. */

@@ -13,7 +13,7 @@ const ALL = 'all';
 
 /** The one setting of a board that a setting of another board stands for. @param {Firmware} fw @param {Setting} setting @returns {Setting | undefined} */
 export function counterpart(fw, setting) {
-  const same = fw.settings.find((s) => s.id === setting.id);
+  const same = fw.settings.find((s) => s.id === setting.id) ?? (setting.key ? fw.settings.find((s) => s.key === setting.key) : undefined);
   if (same) return same;
   for (const name of namesOf(setting)) {
     const found = findSettings(fw, name);
@@ -40,6 +40,8 @@ function join(into, other) {
   for (const kind of /** @type {const} */ (['amd', 'intel', 'similar'])) if (other[kind]) into[kind] = [...new Set([...(into[kind] ?? []), ...other[kind]])];
   const names = [other.name, ...(other.aliases ?? [])].filter((n) => !namesOf(into).includes(n));
   if (names.length) into.aliases = [...(into.aliases ?? []), ...names];
+  if (into.short || other.short) into.short = { ...other.short, ...into.short };
+  if (!into.key && other.key) into.key = other.key;
   if (into.options && other.options) into.options = [...into.options, ...other.options.filter((o) => findValue(into, o) === null)];
   if (into.min !== undefined && other.min !== undefined) into.min = Math.min(into.min, other.min);
   if (into.max !== undefined && other.max !== undefined) into.max = Math.max(into.max, other.max);

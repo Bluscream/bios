@@ -137,7 +137,7 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
     if (setting && problem.kind === 'locked') {
       return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, setting.state === 'unsupported' ? t('The board does not support {name}.', { name: setting.name }) : t('{name} is not changeable on this board.', { name: setting.name }))),
         setting.state === 'hidden' && h('p', { class: 'hint' }, t('It is in the BIOS file, but the board did not show it. It may show up with another processor or BIOS version.')),
-        h('p', {}, h('a', { href: `../#${setting.id}` }, t('Look for other boards'))));
+        h('p', {}, h('a', { href: `../${writeLink([{ setting, value: null }])}` }, t('Look for other boards'))));
     }
     if (setting && problem.kind === 'alone') return h('div', { class: 'panel notice' }, h('p', {}, t('{name} needs a guide of its own, so it was left out here.', { name: setting.name })), h('p', {}, h('a', { href: writeLink([{ setting, value: null }]) }, t('Open the guide for {name}', { name: setting.name }))));
     if (setting) return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, t('{name} has no value "{value}". It can be:', { name: setting.name, value: problem.input }))), values(setting));

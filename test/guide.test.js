@@ -104,10 +104,10 @@ test('the examples of the owner work', () => {
 
 test('names and values are forgiving', () => {
   const same = ['#fast-boot=disabled', '#Fast Boot=Disabled', '#Fast%20Boot=[Disabled]', '#FAST_BOOT=off', '#fastboot=disable', '#settings-boot-fast-boot=disabled', '#boot.fast-boot=no'];
-  for (const hash of same) assert.equal(writeLink(readLink(fw, hash).choices), '#fast-boot=disabled', hash);
-  assert.equal(writeLink(readLink(fw, '#Re-Size BAR Support=Enabled&Extreme Memory Profile(XMP)=Enabled').choices), '#re-size-bar-support=enabled&extreme-memory-profile-xmp=enabled');
-  assert.equal(writeLink(readLink(fw, '#PCIe/PCI Sub-system Settings/Re-Size BAR Support=Enabled').choices), '#re-size-bar-support=enabled');
-  assert.equal(writeLink(readLink(fw, '#sata-mode=ahci&tCL=16&dram voltage=1.35V').choices), '#sata-mode=ahci-mode&tcl=16&dram-voltage=1.35');
+  for (const hash of same) assert.equal(writeLink(readLink(fw, hash).choices), '#fastboot=0', hash);
+  assert.equal(writeLink(readLink(fw, '#Re-Size BAR Support=Enabled&Extreme Memory Profile(XMP)=Enabled').choices), '#rebar=1&xmp=1');
+  assert.equal(writeLink(readLink(fw, '#PCIe/PCI Sub-system Settings/Re-Size BAR Support=Enabled').choices), '#rebar=1');
+  assert.equal(writeLink(readLink(fw, '#sata-mode=ahci&tCL=16&dram voltage=1.35V').choices), '#sata=ahci&tcl=16&vdram=1.35');
   assert.equal(readLink(fw, '#cpu-core-voltage-offset-mode=-').choices[0]?.value, '-');
   assert.equal(readLink(fw, '#%=1').problems[0]?.kind, 'unknown-setting');
 });
@@ -175,7 +175,7 @@ test('a link without a value shows the way and what can be chosen', () => {
     const { choices, problems } = readLink(fw, hash);
     assert.deepEqual(problems, [], hash);
     assert.deepEqual(choices.map((c) => [c.setting.id, c.value]), [['extreme-memory-profile-xmp', null]], hash);
-    assert.equal(writeLink(choices), '#extreme-memory-profile-xmp', hash);
+    assert.equal(writeLink(choices), '#xmp', hash);
   }
   assert.equal(readLink(fw, '#fast-boot=purple').problems[0]?.kind, 'unknown-value'); // a wrong value still asks
 
@@ -215,7 +215,7 @@ test('a link without a value shows the way and what can be chosen', () => {
 test('settings with and without a value go into one guide', () => {
   const { choices, problems } = readLink(fw, '#xmp=on&fast-boot&cpu-ratio&secure-boot=on');
   assert.deepEqual(problems, []);
-  assert.equal(writeLink(choices), '#extreme-memory-profile-xmp=enabled&fast-boot&cpu-ratio&secure-boot=enabled');
+  assert.equal(writeLink(choices), '#xmp=1&fastboot&cpuratio&sb=1');
   const steps = buildGuide(fw, choices);
   assert.equal(steps.filter((s) => s.kind === 'save').length, 1);
   assert.match(steps.find((s) => s.kind === 'save')?.notes[0] ?? '', /only show: \*\*Fast Boot\*\*, \*\*Secure Boot\*\*: Enabled, \*\*CPU Ratio\*\*, \*\*Extreme Memory Profile\(XMP\)\*\*: Enabled\.$/);

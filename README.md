@@ -8,9 +8,13 @@ Click-through guides that show how to reach and change a BIOS setting, screen by
 |---|---|
 | `E7C81IMS.160` | https://bluscream.github.io/bios/E7C81IMS.160/ |
 
-Add settings to the link to get a guide for exactly those: `…/bios/<firmware>/#setting=value`. Join several with `&`. Without a value (`#setting`) the guide shows the way to the setting and the values to choose from.
+Add settings to the link to get a guide for exactly those: `…/bios/<firmware>/#xmp=1&rebar=1`. Without a value (`#xmp`) the guide shows the way to the setting and the values to choose from.
 
-The start page asks for the setting first (`…/bios/#setting=value`, or just `#setting`) and then lists the boards. Boards that cannot change it are below, with the reason. A link that already names its settings opens the page at the list of boards.
+- Every setting has a short key: `xmp`, `rebar`, `sb` (Secure Boot), `tpm`, `vtx`, `tcl`, `aspm24` ... It is the same on every board. The pages write it into their links, so choose a setting there and copy the link.
+- `0` is Disabled or Off, `1` is Enabled or On, `auto` is Auto. Numbers stay as they are (`tcl=16`, `vdram=1.35`), other values are short too (`memfreq=2933`, `aspm1=l0sl1`).
+- Long names work as well, in upper or lower case: `#extreme-memory-profile-xmp=enabled` or `#Fast Boot=off`. Older links stay valid, and the page changes the address to the short form.
+
+The start page asks for the setting first (`…/bios/#xmp=1`, or just `#xmp`) and then lists the boards. Boards that cannot change it are below, with the reason. A link that already names its settings opens the page at the list of boards.
 
 A board's `data.json` holds what it can change in `settings`. `locked` holds known settings that nobody can change there: `state` is `hidden` (in the BIOS file, not on the screen) or `unsupported`.
 
@@ -21,6 +25,10 @@ A board's `data.json` holds what it can change in `settings`. `locked` holds kno
 `<firmware>/data.json` and `<firmware>/img/` are made by a generator from a map of the BIOS that is kept outside this repository. Do not edit them by hand: the next run overwrites them. Texts, warnings and "needs" notes for the settings are in the generator's `texts.json`. Only write there what a picture, the manual or the help text of the BIOS proves.
 
 A warning (`risk`) opens its guide with a page that must be read first. `needs` names a setting that must have a value before a line can be changed, and why: `grey`, `hidden`, or `fixed` when the BIOS only says "not available".
+
+### Link keys
+
+`tools/link-keys.json` holds the short key of every setting, for all boards, and the short values that the generator's rule does not give. Links with them are shared, so never change a key or use it for another setting. A setting that means the same on two boards gets the same key on both. The generator stops when a key is missing or two values of a setting would be the same.
 
 ### Languages
 
