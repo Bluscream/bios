@@ -19,17 +19,18 @@ export function setLanguage(name, texts) {
   words = texts;
 }
 
-/** From the address, the last choice, or the browser. */
+/** From the address, the address of an earlier page in this tab, the last choice, or the browser. */
 function wanted() {
-  let saved = null;
+  const known = Object.keys(LANGUAGES); // not "in": ?lang=constructor is in every object
+  const linked = new URLSearchParams(location.search).get('lang');
+  /** @type {(string | null)[]} */ let saved = [];
   try {
-    saved = localStorage.getItem(KEY);
+    if (linked && known.includes(linked)) sessionStorage.setItem(KEY, linked); // a shared link counts for this tab only, not as a choice
+    saved = [sessionStorage.getItem(KEY), localStorage.getItem(KEY)];
   } catch {
     // Storage is blocked: use the language of the browser.
   }
-  const asked = [new URLSearchParams(location.search).get('lang'), saved, ...navigator.languages.map((l) => l.slice(0, 2))];
-  const known = Object.keys(LANGUAGES); // not "in": ?lang=constructor is in every object
-  return asked.find((l) => l && known.includes(l)) ?? 'en';
+  return [linked, ...saved, ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l && known.includes(l)) ?? 'en';
 }
 
 /** @param {string} name */
@@ -37,6 +38,7 @@ export function chooseLanguage(name) {
   const url = new URL(location.href);
   url.searchParams.delete('lang');
   try {
+    sessionStorage.removeItem(KEY);
     localStorage.setItem(KEY, name);
   } catch {
     url.searchParams.set('lang', name); // storage is blocked: keep it in the address

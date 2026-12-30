@@ -63,7 +63,7 @@ export function wireHeader() {
   wireTheme();
 }
 
-/** Light/dark button; follows the system until it is pressed and stores nothing, as in tools/calc. */
+/** Light/dark button. The page follows the system until a person wants the other mode; that choice is kept, see theme.js. */
 function wireTheme() {
   const button = byId('btnTheme');
   const isDark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : SYSTEM_DARK.matches);
@@ -73,7 +73,16 @@ function wireTheme() {
     button.setAttribute('aria-label', button.title); // the label in the HTML is English and wins over the title
   };
   button.addEventListener('click', () => {
-    document.documentElement.dataset.theme = isDark() ? 'light' : 'dark';
+    const dark = !isDark();
+    const own = dark !== SYSTEM_DARK.matches; // the same as the system: follow it again
+    if (own) document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    else delete document.documentElement.dataset.theme;
+    try {
+      if (own) localStorage.setItem('bios-guide:theme', dark ? 'dark' : 'light');
+      else localStorage.removeItem('bios-guide:theme');
+    } catch {
+      // Storage is blocked: the choice counts until the page is left.
+    }
     sync();
   });
   SYSTEM_DARK.addEventListener('change', sync);

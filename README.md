@@ -24,7 +24,7 @@ A warning (`risk`) opens its guide with a page that must be read first. `needs` 
 
 ### Languages
 
-The English texts are in the code and in `data.json`. `lang/<language>.json` holds the others, with the English text as the key; a missing one stays English. Names from the BIOS are not translated, because the screens show them in English. The tests list missing and unused texts. For a new language, add its file and a line in `src/i18n.js`. `?lang=de` in the address opens a page in German.
+The English texts are in the code and in `data.json`. `lang/<language>.json` holds the others, with the English text as the key; a missing one stays English. Names from the BIOS are not translated, because the screens show them in English. The tests list missing and unused texts. For a new language, add its file and a line in `src/i18n.js`. `?lang=de` in the address opens a page in German and counts for the whole visit in that tab; a choice from the list is kept in the browser.
 
 ### Manuals
 
