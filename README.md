@@ -14,6 +14,8 @@ Add settings to the link to get a guide for exactly those: `…/bios/<firmware>/
 - `0` is Disabled or Off, `1` is Enabled or On, `auto` is Auto. Numbers stay as they are (`tcl=16`, `vdram=1.35`), other values are short too (`memfreq=2933`, `aspm1=l0sl1`).
 - Long names work as well, in upper or lower case: `#extreme-memory-profile-xmp=enabled` or `#Fast Boot=off`. Older links stay valid, and the page changes the address to the short form.
 
+`#goal=…` opens a whole goal instead: several settings in one guide, with restarts in between, what to check first, and how to see in Windows that it worked. There are `gaming` (Resizable BAR and XMP), `cpu`, `anticheat` (TPM and Secure Boot), `usbboot`, `uefi` (from Legacy to UEFI), `ahci` (from IDE or RAID to AHCI), `wake` (Wake-on-LAN) and `vm`. A goal stands alone in a link.
+
 The start page asks for the setting first (`…/bios/#xmp=1`, or just `#xmp`) and then lists the boards. Boards that cannot change it are below, with the reason. A link that already names its settings opens the page at the list of boards.
 
 A board's `data.json` holds what it can change in `settings`. `locked` holds known settings that nobody can change there: `state` is `hidden` (in the BIOS file, not on the screen) or `unsupported`.
@@ -27,6 +29,10 @@ A board's `data.json` holds what it can change in `settings`. `locked` holds kno
 A warning (`risk`) opens its guide with a page that must be read first. `needs` names a setting that must have a value before a line can be changed, and why: `grey`, `hidden`, or `fixed` when the BIOS only says "not available".
 
 `button` is a second way to change a setting, with a big button in EZ Mode. The guide starts with it, and its step offers the way through the menu. A value that the list in the menu does not have only gets the button.
+
+### Goals
+
+`src/goals.js` defines each goal once, with the short keys of its settings. A board supplies the settings; if a needed one is missing, the pages say which. Facts about one board belong into `goals` in its `data.json` (generator: `texts.json`). `bootKey` is the key for the menu of drives, and `bootMenu` (`image` and `box`) its picture, if there is one.
 
 ### Link keys
 

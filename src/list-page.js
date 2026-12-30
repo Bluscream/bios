@@ -2,6 +2,7 @@
 import { catalogue, check } from './boards.js';
 import { showBrowse } from './browse-view.js';
 import { byId, getJson, h, wireHeader } from './dom.js';
+import { goalLink, onBoard, readGoal } from './goals.js';
 import { readLink, writeLink } from './guide.js';
 import { t } from './i18n.js';
 
@@ -51,6 +52,14 @@ function boardList(firmwares, choices) {
   ];
 }
 
+/** The boards for a whole goal. @param {Firmware[]} firmwares @param {import('./goals.js').Goal} goal */
+function goalBoards(firmwares, goal) {
+  const checked = firmwares.map((fw) => ({ fw, missing: onBoard(fw, goal).missing.map((i) => i.name) }));
+  return [h('p', {}, h('strong', {}, goal.name())), h('ul', { class: 'cards' }, ...checked.map(({ fw, missing }) => h('li', missing.length ? { class: 'panel card off' } : {}, ...(missing.length
+    ? [...title(fw), h('p', { class: 'reason' }, t('Missing in its guide: {list}.', { list: missing.join(', ') }))]
+    : [h('a', { class: 'panel card', href: address(fw, goalLink(goal)) }, ...title(fw), h('span', { class: 'go' }, `${t('Open guide')} ›`)), manual(fw)]))))];
+}
+
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 /** @type {AbortController | undefined} */ let settling;
 
@@ -94,11 +103,14 @@ try {
   let ready = false; // the address names its settings and has no problem that must be answered first, at the top of the page
   /** Shows what the address asks for. An address that is ready goes straight on to the boards; a click on the page never comes here. */
   const show = () => {
-    const { choices, problems } = readLink(fw, location.hash);
-    ready = choices.length > 0 && !problems.length; // read before the page puts the settings it understood back into the address
-    showBrowse({ fw, app, signal: new AbortController().signal, start: { boards, toBoards: () => toBoards(boards, true), changed: (now) => {
-      list.replaceChildren(...boardList(firmwares, now));
-      history.replaceState(null, '', now.length ? writeLink(now) : location.pathname + location.search);
+    const asked = readGoal(location.hash);
+    let goal = asked?.goal; // until a setting is chosen
+    /** @type {ReturnType<typeof readLink>} */ const { choices, problems } = asked ? { choices: [], problems: goal ? [] : [{ kind: 'unknown-goal', input: asked.input, suggestions: [] }] } : readLink(fw, location.hash);
+    ready = (choices.length > 0 || goal !== undefined) && !problems.length; // read before the page puts the settings it understood back into the address
+    showBrowse({ fw, app, signal: new AbortController().signal, goal, start: { boards, toBoards: () => toBoards(boards, true), changed: (now) => {
+      if (now.length) goal = undefined;
+      list.replaceChildren(...(goal ? goalBoards(firmwares, goal) : boardList(firmwares, now)));
+      history.replaceState(null, '', goal ? goalLink(goal) : now.length ? writeLink(now) : location.pathname + location.search);
     } } }, choices, problems);
     history.scrollRestoration = ready ? 'manual' : 'auto'; // else the browser would move the page once more after a step back
     if (ready) openAtBoards(boards);

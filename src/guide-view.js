@@ -1,12 +1,11 @@
 /** The guide itself: one step per screen. */
 import { copy, h, rich } from './dom.js';
-import { buildGuide, closeUp, manualForStep, writeLink } from './guide.js';
+import { closeUp, manualForStep } from './guide.js';
 import { t } from './i18n.js';
 import { manualButton } from './manual-view.js';
 
 /**
  * @typedef {import('./guide.js').Step} Step
- * @typedef {import('./guide.js').Choice} Choice
  * @typedef {import('./guide.js').Drawing} Drawing
  * @typedef {import('./browse-view.js').View} View
  */
@@ -44,15 +43,15 @@ function drawn(drawing, next) {
         : h('div', { class: 'fake-row' }, row.name)))));
 }
 
-/** @param {View} view @param {Choice[]} choices @param {boolean} resume go on at the step from before a reload; a guide that was just chosen starts at its first step, where the warnings are */
-export function showGuide({ fw, app, signal }, choices, resume) {
-  const link = writeLink(choices);
+/** @typedef {{ link: string, names: string[], build: (byMenu: boolean) => Step[] }} Shown what the page shows: the guide for some settings, or for a goal */
+
+/** @param {View} view @param {Shown} shown @param {boolean} resume go on at the step from before a reload; a guide that was just chosen starts at its first step, where the warnings are */
+export function showGuide({ fw, app, signal }, { link, names, build }, resume) {
   const key = `bios-guide:${fw.id}:${link}`;
-  const names = choices.map((c) => c.setting.name + (c.value === null ? '' : `: ${c.value}`));
   document.title = `${names.join(', ')} · ${t('BIOS guide')}`;
   if (!resume) for (const k of [key, `${key}:menu`]) memory.write(k, 0);
   let byMenu = memory.read(`${key}:menu`) === 1;
-  let steps = buildGuide(fw, choices, byMenu);
+  let steps = build(byMenu);
   let at = Math.min(memory.read(key), steps.length - 1);
   let whole = !PHONE.matches;
 
@@ -78,7 +77,7 @@ export function showGuide({ fw, app, signal }, choices, resume) {
     const before = steps;
     byMenu = way === 'menu';
     memory.write(`${key}:menu`, Number(byMenu));
-    steps = buildGuide(fw, choices, byMenu);
+    steps = build(byMenu);
     bar.max = steps.length;
     at = -1;
     go(steps.findIndex((s, i) => s.text !== before[i]?.text));
@@ -114,6 +113,8 @@ export function showGuide({ fw, app, signal }, choices, resume) {
   /** @param {Step} step @returns {(Node | null)[]} */
   function body(step) {
     if (step.kind === 'warn') return [h('ul', { class: 'warning' }, ...step.notes.map((n) => h('li', {}, ...rich(n))))];
+    if (step.kind === 'goal' || step.kind === 'look') return step.notes.map((n) => h('p', {}, ...rich(n)));
+    if (step.kind === 'bootmenu' && !step.image) return step.keys.map((k) => h('div', { class: 'big-key', 'aria-hidden': 'true' }, h('kbd', {}, k)));
     if (step.kind === 'enter') return [h('div', { class: 'big-key', 'aria-hidden': 'true' }, h('kbd', {}, fw.enterKey === 'Delete' ? t('Del') : fw.enterKey))];
     if (step.kind === 'done') return [...step.notes.map((n) => h('p', {}, ...rich(n))), h('p', {}, h('a', { class: 'btn btn-ghost', href: '#' }, t('Change another setting')))];
     return [picture(step) ?? (step.drawing ? drawn(step.drawing, () => go(at + 1)) : h('p', { class: 'panel notice' }, t('We have no picture of this question.')))];
@@ -123,12 +124,13 @@ export function showGuide({ fw, app, signal }, choices, resume) {
     const step = steps[at];
     if (!step) return;
     const warning = step.kind === 'warn';
-    const ownNotes = warning || step.kind === 'done'; // body() shows their notes in its own way
+    const ownNotes = warning || ['goal', 'look', 'done'].includes(step.kind); // body() shows their notes in its own way
     stage.className = `stage ${step.kind}`;
     stage.replaceChildren(
       h('h1', { tabindex: '-1' }, ...rich(step.text)),
-      step.keys.length > 0 && step.kind !== 'enter' ? h('p', { class: 'keys' }, h('span', { class: 'hint' }, `${t('Keys')}: `), ...step.keys.flatMap((k) => [h('kbd', {}, k), ' '])) : '',
+      step.keys.length > 0 && step.kind !== 'enter' && step.kind !== 'bootmenu' ? h('p', { class: 'keys' }, h('span', { class: 'hint' }, `${t('Keys')}: `), ...step.keys.flatMap((k) => [h('kbd', {}, k), ' '])) : '',
       ...body(step).filter((n) => n !== null),
+      step.link ? h('p', {}, h('a', { class: 'btn btn-ghost small', href: step.link.href }, step.link.text)) : '',
       step.otherWay ? h('p', {}, h('button', { class: 'btn btn-ghost small other-way', type: 'button', onclick: () => { if (step.otherWay) change(step.otherWay); } }, step.otherWay === 'menu' ? t('Other way: through the menu') : t('Other way: with the big button'))) : '',
       ...(ownNotes ? [] : step.notes.map((n) => h('p', { class: 'note' }, ...rich(n)))),
       manualButton('../manuals/', manualForStep(fw, step), step.kind === 'done' ? t('If the PC does not start') : t('Manual')) ?? '',

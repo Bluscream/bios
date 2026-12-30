@@ -17,17 +17,18 @@
  * @typedef {{
  *   id: string, vendor: string, board: string, boardCode: string, biosDate: string, enterKey: string,
  *   images: Record<string, { src: string, w: number, h: number }>, menus: Record<string, Menu>,
+ *   bootKey?: string, bootMenu?: { image: string, box: Box }, goals?: Record<string, string[]>,
  *   risks: Record<string, string>, settings: Setting[], locked?: Setting[], manual?: Record<string, Ref[]>
- * }} Firmware manual: places in the manuals, from manual.json
+ * }} Firmware bootKey: opens the menu of drives, bootMenu: its picture; goals: facts about this board for a goal of goals.js; manual: places in the manuals, from manual.json
  * @typedef {import('./manual-view.js').Ref} Ref
  *
- * @typedef {{ setting: Setting, value: string | null }} Choice value is null when the setting has none, or when the reader decides in the BIOS
- * @typedef {{ kind: 'unknown-setting' | 'unknown-value' | 'ambiguous' | 'alone' | 'locked', input: string, setting?: Setting, suggestions: Setting[] }} Problem
+ * @typedef {{ setting: Setting, value: string | null, note?: string }} Choice value is null when the setting has none, or when the reader decides in the BIOS; note: said at its first step
+ * @typedef {{ kind: 'unknown-setting' | 'unknown-value' | 'ambiguous' | 'alone' | 'locked' | 'unknown-goal' | 'goal-missing', input: string, missing?: string[], setting?: Setting, suggestions: Setting[] }} Problem
  *
  * @typedef {{ title: string, rows: { name: string, value?: string }[], target: number, popup: boolean }} Drawing
  * @typedef {{
- *   kind: 'warn' | 'enter' | 'mode' | 'open' | 'back' | 'check' | 'press' | 'pick' | 'value' | 'type' | 'switch' | 'question' | 'save' | 'done',
- *   text: string, notes: string[], keys: string[], image?: string, box?: Box, row?: number, target?: string, drawing?: Drawing, choice?: Choice, menu?: string, otherWay?: 'menu' | 'button'
+ *   kind: 'goal' | 'warn' | 'enter' | 'look' | 'bootmenu' | 'mode' | 'open' | 'back' | 'check' | 'press' | 'pick' | 'value' | 'type' | 'switch' | 'question' | 'save' | 'done',
+ *   text: string, notes: string[], keys: string[], image?: string, box?: Box, row?: number, target?: string, drawing?: Drawing, choice?: Choice, menu?: string, otherWay?: 'menu' | 'button', link?: { href: string, text: string }
  * }} Step otherWay: the same setting can also be changed there, see buildGuide
  */
 
@@ -354,6 +355,7 @@ function press(choice, button) {
   /** @type {(kind: 'check' | 'press', on: Press) => Step} */
   const step = (kind, { image, box, text, notes }) => ({ kind, text: t(text), notes: notes.map((n) => t(n)), keys: ['Click'], image, box, choice, target: choice.setting.name });
   const last = step('press', button);
+  if (choice.note) last.notes.push(choice.note);
   last.notes.push(t('The button only works with a mouse.'));
   if (buttonFor(choice, true) === undefined) last.otherWay = 'menu';
   return [...(button.check ? [step('check', button.check)] : []), last];
@@ -376,6 +378,7 @@ function change(fw, choice, all) {
   if (!place) notes.push(t('Your BIOS may not show this line. It is in the BIOS file, but we have no picture of it.'));
   if (menuPath(fw, setting.menu)[0] === 'overclocking' && setting.id !== 'oc-explore-mode') notes.push(t('Line missing? Set **OC Explore Mode** at the top of the OC page to **Expert**.'));
   if (setting.note) notes.push(t(setting.note));
+  if (choice.note) notes.push(choice.note);
   const where = place ? { image: place.image, box: place.box, ...(place.row === undefined ? {} : { row: place.row }) } : { drawing: drawMenu(fw, setting.menu, setting.name) };
   const base = { notes, choice, target: setting.name, ...where };
   const { name } = setting;
@@ -425,10 +428,21 @@ function change(fw, choice, all) {
 
 /** The whole guide for one or more settings. @param {Firmware} fw @param {Choice[]} choices @param {boolean} [byMenu] go through the menus also where a big button in EZ Mode does the same @returns {Step[]} */
 export function buildGuide(fw, choices, byMenu = false) {
+  const risks = [...new Set(inMenuOrder(fw, choices, byMenu).flatMap((c) => c.setting.risk ?? []))].map((r) => t(fw.risks[r] ?? r));
+  const steps = partSteps(fw, choices, byMenu);
+  if (risks.length) steps.unshift({ kind: 'warn', text: t('Read this before you start.'), notes: risks, keys: [] });
+  steps.push({
+    kind: 'done', text: t('Done.'), keys: [],
+    notes: steps.some((s) => s.kind === 'save') ? [t('The PC restarts with the new settings. Windows or Linux should start as usual.'), t('It does not start any more? See "If the PC does not start any more" below.')]
+      : [t('Nothing has to be saved with **F10** for this.'), t('To leave the BIOS without changing anything else, press **Esc** until it asks "Quit without saving?", then choose **Yes**.')],
+  });
+  return steps;
+}
+
+/** The steps for some choices from opening the BIOS to saving them. @param {Firmware} fw @param {Choice[]} choices @param {boolean} byMenu see buildGuide @returns {Step[]} */
+export function partSteps(fw, choices, byMenu) {
   const sorted = inMenuOrder(fw, choices, byMenu);
   /** @type {Step[]} */ const steps = [];
-  const risks = [...new Set(sorted.flatMap((c) => c.setting.risk ?? []))].map((r) => t(fw.risks[r] ?? r));
-  if (risks.length) steps.push({ kind: 'warn', text: t('Read this before you start.'), notes: risks, keys: [] });
   steps.push({
     kind: 'enter', text: t('Restart the PC. As soon as the screen goes dark, tap **{key}** again and again until the BIOS opens.', { key: keyName(fw.enterKey) }),
     notes: [t('Windows came up instead? Restart (not "Shut down") and start tapping earlier.')], keys: [fw.enterKey],
@@ -457,11 +471,6 @@ export function buildGuide(fw, choices, byMenu = false) {
       keys: ['F10', 'Enter'], target: 'Yes', image: 'save-question', box: [390, 485, 139, 32],
     });
   }
-  steps.push({
-    kind: 'done', text: t('Done.'), keys: [],
-    notes: saves ? [t('The PC restarts with the new settings. Windows or Linux should start as usual.'), t('It does not start any more? See "If the PC does not start any more" below.')]
-      : [t('Nothing has to be saved with **F10** for this.'), t('To leave the BIOS without changing anything else, press **Esc** until it asks "Quit without saving?", then choose **Yes**.')],
-  });
   return steps;
 }
 

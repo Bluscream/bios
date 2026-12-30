@@ -2,7 +2,8 @@
 import { byId, getJson, h, rich, wireHeader } from './dom.js';
 import { showBrowse } from './browse-view.js';
 import { showGuide } from './guide-view.js';
-import { readLink, writeLink } from './guide.js';
+import { buildGoal, goalLink, onBoard, readGoal } from './goals.js';
+import { buildGuide, readLink, writeLink } from './guide.js';
 import { t } from './i18n.js';
 import { manualButton } from './manual-view.js';
 
@@ -33,11 +34,21 @@ function about(fw) {
 function show(fw, resume) {
   running?.abort(); // removes the key listener of the page before
   running = new AbortController();
-  const { choices, problems } = readLink(fw, location.hash);
   const view = { fw, app, signal: running.signal };
+  const asked = readGoal(location.hash);
+  if (asked) {
+    const { goal, input } = asked;
+    const missing = goal ? onBoard(fw, goal).missing.map((i) => i.name) : [];
+    if (goal && !missing.length) {
+      history.replaceState(history.state, '', goalLink(goal));
+      showGuide(view, { link: goalLink(goal), names: [goal.name()], build: (byMenu) => buildGoal(fw, goal, byMenu) }, resume);
+    } else showBrowse(view, [], [goal ? { kind: 'goal-missing', input: goal.name(), missing, suggestions: [] } : { kind: 'unknown-goal', input, suggestions: [] }]);
+    return;
+  }
+  const { choices, problems } = readLink(fw, location.hash);
   if (choices.length && !problems.length) {
     history.replaceState(history.state, '', writeLink(choices)); // an older long link becomes the short one
-    showGuide(view, choices, resume);
+    showGuide(view, { link: writeLink(choices), names: choices.map((c) => c.setting.name + (c.value === null ? '' : `: ${c.value}`)), build: (byMenu) => buildGuide(fw, choices, byMenu) }, resume);
   } else showBrowse(view, choices, problems);
 }
 

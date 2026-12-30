@@ -1,5 +1,6 @@
 /** Search, menus and the picker that builds a link. */
 import { copy, h } from './dom.js';
+import { goalLink, searchGoals } from './goals.js';
 import { buildGuide, coverage, findValue, manualFor, menuPath, menuText, needsValue, rangeText, search, slug, writeLink } from './guide.js';
 import { t } from './i18n.js';
 import { manualButton } from './manual-view.js';
@@ -10,14 +11,14 @@ import { manualButton } from './manual-view.js';
  * @typedef {import('./guide.js').Choice} Choice
  * @typedef {import('./guide.js').Problem} Problem
  * @typedef {{ boards: HTMLElement, changed: (choices: Choice[]) => void, toBoards: () => void }} Start the start page: settings of all boards, then the boards
- * @typedef {{ fw: Firmware, app: HTMLElement, signal: AbortSignal, start?: Start }} View
+ * @typedef {{ fw: Firmware, app: HTMLElement, signal: AbortSignal, start?: Start, goal?: import('./goals.js').Goal | undefined }} View goal: the one that the start page looks for boards for
  */
 
 const COVERAGE = { full: t('Pictures'), 'list-drawn': t('Pictures, value list drawn'), 'path-only': t('No picture of this line') };
 const COMMON = ['extreme-memory-profile-xmp', 're-size-bar-support', 'fast-boot', 'secure-boot', 'security-device-support', 'intel-virtualization-tech', 'network-stack', 'restore-after-ac-power-loss'];
 
 /** @param {View} view @param {Choice[]} start choices from the link @param {Problem[]} problems */
-export function showBrowse({ fw, app, start: all }, start, problems) {
+export function showBrowse({ fw, app, start: all, goal }, start, problems) {
   document.title = all ? t('BIOS guides') : `${t('BIOS guide')}: ${fw.board}`;
   /** @type {Map<string, Choice>} */ const picked = new Map(start.map((c) => [c.setting.id, c]));
   const tray = h('div', { class: 'tray', role: 'region', 'aria-label': t('Chosen settings') });
@@ -107,12 +108,17 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
 
   const box = h('input', { class: 'input big', type: 'search', id: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: 'XMP, EXPO, TPM, VT-x, SVM ...', oninput: () => drawResults() });
   const menus = h('div', { class: 'menus' });
+  const goals = h('div', { class: 'goal-list' });
 
   function drawResults() {
     const query = box.value.trim();
+    const wanted = searchGoals(query);
+    const chosen = picked.size ? undefined : goal; // a setting takes the place of the goal
+    goals.hidden = !wanted.length;
+    goals.replaceChildren(h('h3', {}, t('Whole goals')), h('ul', { class: 'cards goals' }, ...wanted.map((g) => h('li', {}, h('a', { class: `panel card${g === chosen ? ' on' : ''}`, href: goalLink(g), ...(g === chosen ? { 'aria-current': 'true' } : {}) }, h('strong', {}, g.name()), h('span', { class: 'hint' }, g.about()))))));
     const found = query ? search(fw, query) : COMMON.flatMap((id) => fw.settings.find((s) => s.id === id) ?? []);
     results.replaceChildren(
-      h('h3', {}, query ? t('{n} found', { n: found.length }) : t('Often used')),
+      h('h3', {}, query ? t('{n} found', { n: found.length }) : t('Single settings, often used')),
       ...found.slice(0, 40).map((s) => entry(s, true)),
       ...(found.length > 40 ? [h('p', { class: 'hint' }, t('Only the first 40 are shown. Type more to narrow it down.'))] : []),
       ...(query && !found.length ? [h('p', { class: 'hint' }, t('Nothing found. The setting may have another name, or this board hides it.'))] : []),
@@ -141,6 +147,8 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
     }
     if (setting && problem.kind === 'alone') return h('div', { class: 'panel notice' }, h('p', {}, t('{name} needs a guide of its own, so it was left out here.', { name: setting.name })), h('p', {}, h('a', { href: writeLink([{ setting, value: null }]) }, t('Open the guide for {name}', { name: setting.name }))));
     if (setting) return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, t('{name} has no value "{value}". It can be:', { name: setting.name, value: problem.input }))), values(setting));
+    if (problem.kind === 'goal-missing') return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, t('This board can not do "{name}".', { name: problem.input }))), h('p', {}, t('Missing in its guide: {list}.', { list: (problem.missing ?? []).join(', ') })));
+    if (problem.kind === 'unknown-goal') return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, t('There is no goal "{name}". These are there:', { name: problem.input }))), h('ul', { class: 'cards' }, ...searchGoals('').map((g) => h('li', {}, h('a', { href: goalLink(g) }, g.name())))));
     const text = problem.kind === 'ambiguous' ? t('There is more than one "{name}". Which one do you mean?', { name: problem.input }) : t('There is no setting "{name}" in this guide.', { name: problem.input });
     return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, text)),
       problem.suggestions.length ? h('p', { class: 'hint' }, problem.kind === 'ambiguous' ? t('They are in different menus:') : t('Did you mean one of these?')) : h('p', { class: 'hint' }, t('It may have another name, or this board hides it. Try the search.')),
@@ -154,7 +162,7 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
       h('p', { class: 'hint' }, all
         ? t('Choose a setting and a value, then your board. You get a step-by-step guide with pictures. Choose more than one to put them into one guide.')
         : t('Choose a setting and a value. You get a link to a step-by-step guide with pictures. Choose more than one to put them into one guide.')),
-      h('label', { class: 'field' }, h('span', {}, t('Search')), box), results, all && menus),
+      h('label', { class: 'field' }, h('span', {}, t('Search')), box), goals, results, all && menus),
     all ? all.boards : h('section', { class: 'panel' }, h('h2', {}, t('All menus')), menus),
     tray,
   );

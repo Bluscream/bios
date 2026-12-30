@@ -120,6 +120,10 @@ a.card:hover { background: var(--surface-2); }
 .panel h3.divider { margin: 10px 0 0; padding-top: 14px; border-top: 1px solid var(--hairline); }
 h2:focus { outline: none; }
 
+.goals { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.goals .card { height: 100%; box-shadow: none; border: 1px solid var(--chip-border); padding: 12px 14px; }
+.goals .card.on { border-color: var(--red); outline: 1px solid var(--red); }
+
 /* Search and menus */
 .panel > .field { flex: none; }
 .results, .menus { display: flex; flex-direction: column; }
