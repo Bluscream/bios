@@ -104,6 +104,6 @@ test('names that are only similar are found by the search, but never by a link',
 });
 
 test('on and off work for settings with named profiles', () => {
-  assert.equal(readLink(msi, '#expo=on').choices[0]?.value, 'Profile 1');
+  assert.equal(readLink(msi, '#expo=on').choices[0]?.value, 'Enabled');
   assert.equal(readLink(msi, '#xmp=off').choices[0]?.value, 'Disabled');
 });

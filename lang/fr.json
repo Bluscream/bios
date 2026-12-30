@@ -218,7 +218,7 @@
  "Sets the power limit of the processor by the kind of cooler.": "Fixe la limite de puissance du processeur selon le type de refroidisseur.",
  "The line also shows the power limit next to the name of the cooler.": "La ligne affiche aussi la limite de puissance à côté du nom du refroidisseur.",
  "Runs the memory at the speed printed on it. Boards for AMD use another name: EXPO with DDR5, often D.O.C.P. or A-XMP with DDR4.": "Fait fonctionner la mémoire à la vitesse imprimée dessus. Les cartes mères pour AMD utilisent un autre nom : EXPO avec la DDR5, souvent D.O.C.P. ou A-XMP avec la DDR4.",
- "If your memory has only one profile, this board shows it as **Enabled** instead of **Profile 1**. Memory without XMP does not have this line at all.": "Si votre mémoire n’a qu’un seul profil, cette carte mère affiche **Enabled** au lieu de **Profile 1**. Avec une mémoire sans XMP, cette ligne n’existe pas.",
+ "Memory without XMP does not have this line at all.": "Avec une mémoire sans XMP, cette ligne n’existe pas.",
  "The speed of the memory.": "La vitesse de la mémoire.",
  "Which speeds are in the list depends on the processor and the board.": "Les vitesses de la liste dépendent du processeur et de la carte mère.",
  "Ready-made speed and timing sets from MSI.": "Combinaisons de vitesse et de timings préparées par MSI.",

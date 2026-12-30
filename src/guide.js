@@ -2,7 +2,7 @@
  * The logic of the guides without any DOM: reads links, finds settings and turns them into a list of steps.
  *
  * @typedef {[number, number, number, number]} Box x, y, width and height in pixels of the picture
- * @typedef {{ image: string, box: Box, scrolled: boolean }} Place
+ * @typedef {{ image: string, box: Box, scrolled: boolean, row?: number }} Place row: where the line with the name starts, if the box is only a part of it
  * @typedef {{ name: string, parent: string | null, images: string[], at?: Place[], back: Box }} Menu
  * @typedef {{ id: string, value: string, why: 'grey' | 'hidden' | 'fixed' }} Need fixed: grey or missing, the BIOS only says "not available"
  * @typedef {'choice' | 'number' | 'voltage' | 'switch' | 'direct' | 'pick' | 'action'} Kind
@@ -26,7 +26,7 @@
  * @typedef {{ title: string, rows: { name: string, value?: string }[], target: number, popup: boolean }} Drawing
  * @typedef {{
  *   kind: 'warn' | 'enter' | 'mode' | 'open' | 'back' | 'pick' | 'value' | 'type' | 'switch' | 'question' | 'save' | 'done',
- *   text: string, notes: string[], keys: string[], image?: string, box?: Box, target?: string, drawing?: Drawing, choice?: Choice, menu?: string
+ *   text: string, notes: string[], keys: string[], image?: string, box?: Box, row?: number, target?: string, drawing?: Drawing, choice?: Choice, menu?: string
  * }} Step
  */
 
@@ -349,7 +349,7 @@ function change(fw, choice, all) {
   if (!place) notes.push(t('Your BIOS may not show this line. It is in the BIOS file, but we have no picture of it.'));
   if (menuPath(fw, setting.menu)[0] === 'overclocking' && setting.id !== 'oc-explore-mode') notes.push(t('Line missing? Set **OC Explore Mode** at the top of the OC page to **Expert**.'));
   if (setting.note) notes.push(t(setting.note));
-  const where = place ? { image: place.image, box: place.box } : { drawing: drawMenu(fw, setting.menu, setting.name) };
+  const where = place ? { image: place.image, box: place.box, ...(place.row === undefined ? {} : { row: place.row }) } : { drawing: drawMenu(fw, setting.menu, setting.name) };
   const base = { notes, choice, target: setting.name, ...where };
   const { name } = setting;
   const possible = t('Possible values: {list}.', { list: valuesText(setting) }); // for a link without a value: the reader decides in the BIOS
@@ -448,13 +448,14 @@ export function coverage(steps) {
 
 const VIEW = { w: 430, h: 330 };
 
-/** The part of a picture to show on a phone, and the side the arrow comes from. @param {Box} box @param {{ w: number, h: number }} image */
-export function closeUp([x, y, w, h], image) {
+/** The part of a picture to show on a phone, and the side the arrow comes from. @param {Box} box @param {{ w: number, h: number }} image @param {number} [row] this far to the left has to be visible too */
+export function closeUp([x, y, w, h], image, row) {
   const arrow = x >= 70 ? 'left' : 'right';
-  const scale = Math.max(1, (h + 20) / VIEW.h); // a long list has to fit as a whole
+  const margin = 12;
+  const scale = Math.max(1, (h + 20) / VIEW.h, row === undefined ? 1 : (x + w - row + 2 * margin) / VIEW.w); // a long list or line has to fit as a whole
   const view = { w: VIEW.w * scale, h: VIEW.h * scale };
   const wide = w > view.w - 80;
-  const x0 = wide || arrow === 'right' ? x - 70 : x + w / 2 - view.w / 2 - 30;
+  const x0 = row !== undefined ? row - margin : wide || arrow === 'right' ? x - 70 : x + w / 2 - view.w / 2 - 30;
   const y0 = y + h / 2 - view.h / 2;
   return { arrow, ...view, x: Math.max(0, Math.min(x0, image.w - view.w)), y: Math.max(0, Math.min(y0, image.h - view.h)) };
 }

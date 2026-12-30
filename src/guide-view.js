@@ -77,7 +77,7 @@ export function showGuide({ fw, app, signal }, choices, resume) {
     const image = step.image ? fw.images[step.image] : undefined;
     if (!image || !step.box) return null;
     const [x, y, w, height] = step.box;
-    const close = closeUp(step.box, image);
+    const close = closeUp(step.box, image, step.row);
     const part = whole ? { x: 0, y: 0, w: image.w, h: image.h } : close;
     /** @param {number} px */ const px = (px) => `${(px / image.w) * 100}%`;
     /** @param {number} py */ const py = (py) => `${(py / image.h) * 100}%`;

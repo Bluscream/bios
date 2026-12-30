@@ -218,7 +218,7 @@
  "Sets the power limit of the processor by the kind of cooler.": "Задаёт предел мощности процессора по типу кулера.",
  "The line also shows the power limit next to the name of the cooler.": "В строке рядом с названием кулера показан и предел мощности.",
  "Runs the memory at the speed printed on it. Boards for AMD use another name: EXPO with DDR5, often D.O.C.P. or A-XMP with DDR4.": "Память работает на скорости, указанной на ней. На платах для AMD это называется иначе: EXPO с DDR5, часто D.O.C.P. или A-XMP с DDR4.",
- "If your memory has only one profile, this board shows it as **Enabled** instead of **Profile 1**. Memory without XMP does not have this line at all.": "Если у вашей памяти только один профиль, эта плата показывает **Enabled** вместо **Profile 1**. Если память не поддерживает XMP, этой строки нет совсем.",
+ "Memory without XMP does not have this line at all.": "Если память не поддерживает XMP, этой строки нет совсем.",
  "The speed of the memory.": "Скорость памяти.",
  "Which speeds are in the list depends on the processor and the board.": "Скорости в списке зависят от процессора и платы.",
  "Ready-made speed and timing sets from MSI.": "Готовые наборы скоростей и таймингов от MSI.",

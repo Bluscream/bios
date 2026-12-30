@@ -48,7 +48,8 @@ for (const entry of entries) {
             assert.ok(image, `${hash}: ${step.image}`);
             const [x, y, w, h] = step.box;
             assert.ok(x >= 0 && y >= 0 && w > 10 && h > 10 && x + w <= image.w && y + h <= image.h, `${hash}: highlight outside ${step.image}`);
-            const close = closeUp(step.box, image);
+            const close = closeUp(step.box, image, step.row);
+            if (step.row !== undefined) assert.ok(step.row >= close.x && x + w <= close.x + close.w, `${hash}: the name and the field are not both in the close-up`);
             assert.ok(y >= close.y && y + h <= close.y + close.h && x >= close.x && x < close.x + close.w - 100, `${hash}: highlight outside the close-up`);
           } else if (step.drawing && step.kind === 'value' && value === null) { // the list of a link without a value: every option, none marked
             assert.equal(step.drawing.target, -1, hash);
@@ -98,13 +99,13 @@ test('the examples of the owner work', () => {
   assert.deepEqual(guide('#fast-boot=disabled').map((s) => s.target ?? s.kind), ['enter', 'F7', 'Settings', 'Boot', 'Fast Boot', 'Disabled', 'Yes', 'done']);
   assert.equal(coverage(guide('#network-stack=enabled')), 'full');
   assert.ok(guide('#re-size-bar-support=enabled').some((s) => s.image === 'pcie'));
-  assert.ok(guide('#extreme-memory-profile-xmp=profile-1').some((s) => s.target === 'Profile 1'));
+  assert.ok(guide('#extreme-memory-profile-xmp=enabled').some((s) => s.target === 'Enabled'));
 });
 
 test('names and values are forgiving', () => {
   const same = ['#fast-boot=disabled', '#Fast Boot=Disabled', '#Fast%20Boot=[Disabled]', '#FAST_BOOT=off', '#fastboot=disable', '#settings-boot-fast-boot=disabled', '#boot.fast-boot=no'];
   for (const hash of same) assert.equal(writeLink(readLink(fw, hash).choices), '#fast-boot=disabled', hash);
-  assert.equal(writeLink(readLink(fw, '#Re-Size BAR Support=Enabled&Extreme Memory Profile(XMP)=Enabled').choices), '#re-size-bar-support=enabled&extreme-memory-profile-xmp=profile-1');
+  assert.equal(writeLink(readLink(fw, '#Re-Size BAR Support=Enabled&Extreme Memory Profile(XMP)=Enabled').choices), '#re-size-bar-support=enabled&extreme-memory-profile-xmp=enabled');
   assert.equal(writeLink(readLink(fw, '#PCIe/PCI Sub-system Settings/Re-Size BAR Support=Enabled').choices), '#re-size-bar-support=enabled');
   assert.equal(writeLink(readLink(fw, '#sata-mode=ahci&tCL=16&dram voltage=1.35V').choices), '#sata-mode=ahci-mode&tcl=16&dram-voltage=1.35');
   assert.equal(readLink(fw, '#cpu-core-voltage-offset-mode=-').choices[0]?.value, '-');
@@ -112,7 +113,7 @@ test('names and values are forgiving', () => {
 });
 
 test('a combined link shares the way and saves once', () => {
-  const steps = guide('#network-stack=enabled&fast-boot=disabled&re-size-bar-support=enabled&extreme-memory-profile-xmp=profile-1&ipv4-pxe-support=enabled');
+  const steps = guide('#network-stack=enabled&fast-boot=disabled&re-size-bar-support=enabled&extreme-memory-profile-xmp=enabled&ipv4-pxe-support=enabled');
   assert.equal(steps.filter((s) => s.kind === 'save').length, 1);
   assert.equal(steps.filter((s) => s.kind === 'enter').length, 1);
   const opened = steps.filter((s) => s.kind === 'open').map((s) => s.target);
@@ -214,11 +215,11 @@ test('a link without a value shows the way and what can be chosen', () => {
 test('settings with and without a value go into one guide', () => {
   const { choices, problems } = readLink(fw, '#xmp=on&fast-boot&cpu-ratio&secure-boot=on');
   assert.deepEqual(problems, []);
-  assert.equal(writeLink(choices), '#extreme-memory-profile-xmp=profile-1&fast-boot&cpu-ratio&secure-boot=enabled');
+  assert.equal(writeLink(choices), '#extreme-memory-profile-xmp=enabled&fast-boot&cpu-ratio&secure-boot=enabled');
   const steps = buildGuide(fw, choices);
   assert.equal(steps.filter((s) => s.kind === 'save').length, 1);
-  assert.match(steps.find((s) => s.kind === 'save')?.notes[0] ?? '', /only show: \*\*Fast Boot\*\*, \*\*Secure Boot\*\*: Enabled, \*\*CPU Ratio\*\*, \*\*Extreme Memory Profile\(XMP\)\*\*: Profile 1\.$/);
-  assert.deepEqual(steps.filter((s) => s.kind === 'value').map((s) => s.text), ['Choose the value you want.', 'Choose **Enabled**.', 'Choose **Profile 1**.']);
+  assert.match(steps.find((s) => s.kind === 'save')?.notes[0] ?? '', /only show: \*\*Fast Boot\*\*, \*\*Secure Boot\*\*: Enabled, \*\*CPU Ratio\*\*, \*\*Extreme Memory Profile\(XMP\)\*\*: Enabled\.$/);
+  assert.deepEqual(steps.filter((s) => s.kind === 'value').map((s) => s.text), ['Choose the value you want.', 'Choose **Enabled**.', 'Choose **Enabled**.']);
 });
 
 test('a guide that saves nothing does not promise a restart', () => {
@@ -279,6 +280,30 @@ test('clearing the TPM has its own warning, and settings that are not on the scr
   assert.deepEqual(steps.map((s) => s.target ?? s.kind), ['warn', 'enter', 'F7', 'Settings', 'Security', 'Trusted Computing', 'Pending operation', 'TPM Clear', 'Yes', 'done']);
   assert.equal(coverage(steps), 'full');
   for (const id of ['device-select', 'hashpolicy', 'dq-dfe-training', 'disable-odt-static']) assert.equal(findSettings(fw, id).length, 0, id);
+});
+
+test('XMP has the two values of the screen, and an old link with a profile explains itself', () => {
+  assert.deepEqual(findSettings(fw, 'xmp')[0]?.options, ['Disabled', 'Enabled']);
+  assert.equal(guide('#xmp=on').find((s) => s.kind === 'value')?.image, 'xmp-list');
+  for (const old of ['profile-1', 'profile-2']) {
+    const { choices, problems } = readLink(fw, `#extreme-memory-profile-xmp=${old}`);
+    assert.equal(choices.length, 0, old);
+    assert.deepEqual(problems.map((p) => [p.kind, p.input, p.setting?.id]), [['unknown-value', old, 'extreme-memory-profile-xmp']], old);
+  }
+});
+
+test('a number is typed into the real field, and training lists are all real pictures', () => {
+  for (const id of ['cpu-ratio', 'cpu-sa-voltage', 'tcl', 'global-pd']) {
+    const step = guide(`#${id}=auto`).find((s) => s.kind === 'type');
+    assert.equal(step?.image, `field-${id}`);
+    assert.equal(step?.box?.[0], 718, id);
+  }
+  const typed = fw.settings.filter((s) => ['overclocking', 'dram'].includes(s.menu) && ['number', 'voltage'].includes(s.kind));
+  assert.equal(typed.length, 110);
+  assert.equal(new Set(typed.map((s) => s.at[0]?.image)).size, 110);
+  const training = fw.settings.filter((s) => s.menu === 'dram-training');
+  assert.equal(training.length, 36);
+  assert.deepEqual(training.filter((s) => !s.list).map((s) => s.id), []);
 });
 
 test('a voltage offset above what the BIOS file allows is refused', () => {
