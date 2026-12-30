@@ -1,6 +1,7 @@
 /** Search, menus and the picker that builds a link. */
 import { copy, h } from './dom.js';
 import { buildGuide, coverage, findValue, manualFor, menuPath, menuText, needsValue, search, slug, writeLink } from './guide.js';
+import { t } from './i18n.js';
 import { manualButton } from './manual-view.js';
 
 /**
@@ -12,14 +13,14 @@ import { manualButton } from './manual-view.js';
  * @typedef {{ fw: Firmware, app: HTMLElement, signal: AbortSignal, start?: Start }} View
  */
 
-const COVERAGE = { full: 'Pictures', 'list-drawn': 'Pictures, value list drawn', 'path-only': 'No picture of this line' };
+const COVERAGE = { full: t('Pictures'), 'list-drawn': t('Pictures, value list drawn'), 'path-only': t('No picture of this line') };
 const COMMON = ['extreme-memory-profile-xmp', 're-size-bar-support', 'fast-boot', 'secure-boot', 'security-device-support', 'intel-virtualization-tech', 'network-stack', 'restore-after-ac-power-loss'];
 
 /** @param {View} view @param {Choice[]} start choices from the link @param {Problem[]} problems */
 export function showBrowse({ fw, app, start: all }, start, problems) {
-  document.title = all ? 'BIOS guides' : `BIOS guide: ${fw.board}`;
+  document.title = all ? t('BIOS guides') : `${t('BIOS guide')}: ${fw.board}`;
   /** @type {Map<string, Choice>} */ const picked = new Map(start.map((c) => [c.setting.id, c]));
-  const tray = h('div', { class: 'tray', role: 'region', 'aria-label': 'Chosen settings' });
+  const tray = h('div', { class: 'tray', role: 'region', 'aria-label': t('Chosen settings') });
   const results = h('div', { class: 'results', 'aria-live': 'polite' });
 
   function drawTray() {
@@ -27,15 +28,15 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
     tray.hidden = !choices.length;
     all?.changed(choices);
     const link = writeLink(choices);
-    const copyButton = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => void copy(copyButton, new URL(link, location.href).href) }, 'Copy link');
+    const copyButton = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => void copy(copyButton, new URL(link, location.href).href) }, t('Copy link'));
     tray.replaceChildren(
       h('ul', { class: 'chips' }, ...choices.map((c) => h('li', {}, h('button', {
-        class: 'chip on', type: 'button', 'aria-label': `Remove ${c.setting.name}`,
+        class: 'chip on', type: 'button', 'aria-label': t('Remove {name}', { name: c.setting.name }),
         onclick: () => { picked.delete(c.setting.id); redraw(); },
       }, `${c.setting.name}${c.value === null ? '' : `: ${c.value}`} ×`)))),
       h('div', { class: 'tray-actions' }, copyButton, all
-        ? h('button', { class: 'btn', type: 'button', onclick: () => { all.boards.scrollIntoView(); all.boards.querySelector('h2')?.focus({ preventScroll: true }); } }, 'Choose your board')
-        : h('a', { class: 'btn', href: link }, 'Open guide')),
+        ? h('button', { class: 'btn', type: 'button', onclick: () => { all.boards.scrollIntoView(); all.boards.querySelector('h2')?.focus({ preventScroll: true }); } }, t('Choose your board'))
+        : h('a', { class: 'btn', href: link }, t('Open guide'))),
     );
   }
 
@@ -51,20 +52,20 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
   /** @param {Setting} setting */
   function values(setting) {
     const now = picked.get(setting.id);
-    if (!needsValue(setting)) return h('div', { class: 'chips' }, h('button', { class: `chip${now ? ' on' : ''}`, type: 'button', 'aria-pressed': String(Boolean(now)), 'data-pick': setting.id, onclick: () => pick(setting, null) }, 'Choose this'));
+    if (!needsValue(setting)) return h('div', { class: 'chips' }, h('button', { class: `chip${now ? ' on' : ''}`, type: 'button', 'aria-pressed': String(Boolean(now)), 'data-pick': setting.id, onclick: () => pick(setting, null) }, t('Choose this')));
     if (setting.options) {
       return h('div', { class: 'chips' }, ...setting.options.map((o) => h('button', {
         class: `chip${now?.value === o ? ' on' : ''}`, type: 'button', 'aria-pressed': String(now?.value === o), 'data-pick': `${setting.id}=${slug(o)}`, onclick: () => pick(setting, o),
       }, o)));
     }
-    const range = setting.max === undefined ? 'a number' : `${setting.min ?? 0} to ${setting.max}`;
+    const range = setting.max === undefined ? t('a number') : t('{min} to {max}', { min: setting.min ?? 0, max: setting.max });
     const error = h('span', { class: 'hint error', role: 'alert' });
-    const input = h('input', { class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: now?.value ?? '', placeholder: `Auto, or ${range}`, 'aria-label': `Value for ${setting.name}` });
-    const take = h('button', { class: 'btn btn-ghost', type: 'submit' }, 'Choose');
+    const input = h('input', { class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: now?.value ?? '', placeholder: t('Auto, or {range}', { range }), 'aria-label': t('Value for {name}', { name: setting.name }) });
+    const take = h('button', { class: 'btn btn-ghost', type: 'submit' }, t('Choose'));
     return h('form', { class: 'number', onsubmit: (event) => {
       event.preventDefault();
       const value = findValue(setting, input.value);
-      if (value === null) error.textContent = `Type Auto, or ${range}.`;
+      if (value === null) error.textContent = t('Type Auto, or {range}.', { range });
       else pick(setting, value);
     } }, input, take, error);
   }
@@ -73,7 +74,7 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
   function under(setting) {
     const twice = fw.settings.some((s) => s !== setting && s.name === setting.name);
     /** @param {string} label @param {string[]} [names] */ const list = (label, names) => names?.length && `${label}: ${names.join(', ')}`;
-    const text = [list('Also called', setting.aliases), list('AMD', setting.amd), list('Intel', setting.intel), list('Similar', setting.similar), twice && setting.where].filter(Boolean).join(' · ');
+    const text = [list(t('Also called'), setting.aliases), list('AMD', setting.amd), list('Intel', setting.intel), list(t('Similar'), setting.similar), twice && setting.where].filter(Boolean).join(' · ');
     return text ? h('span', { class: 'hint path' }, text) : null;
   }
 
@@ -82,12 +83,12 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
     const sample = { setting, value: setting.options?.[0] ?? (needsValue(setting) ? 'Auto' : null) };
     const now = picked.get(setting.id);
     const details = h('details', { class: 'setting', name: withPath ? 'found' : 'menu' },
-      h('summary', {}, h('span', { class: 'name' }, setting.name), now && h('span', { class: 'badge on' }, now.value ?? 'Chosen'), setting.risk && h('span', { class: 'badge risk' }, 'Risky'),
-        setting.state && h('span', { class: 'badge' }, 'Not changeable'),
+      h('summary', {}, h('span', { class: 'name' }, setting.name), now && h('span', { class: 'badge on' }, now.value ?? t('Chosen')), setting.risk && h('span', { class: 'badge risk' }, t('Risky')),
+        setting.state && h('span', { class: 'badge' }, t('Not changeable')),
         !all && withPath && h('span', { class: 'hint path' }, menuText(fw, setting.menu)), (all || withPath) && under(setting)));
     details.addEventListener('toggle', () => {
       if (!details.open || details.childElementCount > 1) return;
-      details.append(h('div', { class: 'body' }, setting.about && h('p', {}, setting.about), values(setting), !all && h('p', { class: 'hint' }, COVERAGE[coverage(buildGuide(fw, [sample]))]),
+      details.append(h('div', { class: 'body' }, setting.about && h('p', {}, t(setting.about)), values(setting), !all && h('p', { class: 'hint' }, COVERAGE[coverage(buildGuide(fw, [sample]))]),
         manualButton('../manuals/', manualFor(fw, setting))));
     });
     return details;
@@ -101,17 +102,17 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
     return h('details', { class: 'menu', 'data-menu': id }, h('summary', {}, fw.menus[id]?.name ?? id), ...inner, ...own);
   }
 
-  const box = h('input', { class: 'input big', type: 'search', id: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: 'XMP or EXPO, TPM, VT-x or SVM ...', oninput: () => drawResults() });
+  const box = h('input', { class: 'input big', type: 'search', id: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: 'XMP, EXPO, TPM, VT-x, SVM ...', oninput: () => drawResults() });
   const menus = h('div', { class: 'menus' });
 
   function drawResults() {
     const query = box.value.trim();
     const found = query ? search(fw, query) : COMMON.flatMap((id) => fw.settings.find((s) => s.id === id) ?? []);
     results.replaceChildren(
-      h('h3', {}, query ? `${found.length} found` : 'Often used'),
+      h('h3', {}, query ? t('{n} found', { n: found.length }) : t('Often used')),
       ...found.slice(0, 40).map((s) => entry(s, true)),
-      ...(found.length > 40 ? [h('p', { class: 'hint' }, 'Only the first 40 are shown. Type more to narrow it down.')] : []),
-      ...(query && !found.length ? [h('p', { class: 'hint' }, 'Nothing found. The setting may have another name, or this board hides it.')] : []),
+      ...(found.length > 40 ? [h('p', { class: 'hint' }, t('Only the first 40 are shown. Type more to narrow it down.'))] : []),
+      ...(query && !found.length ? [h('p', { class: 'hint' }, t('Nothing found. The setting may have another name, or this board hides it.'))] : []),
     );
   }
 
@@ -125,36 +126,36 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
     for (const d of menus.querySelectorAll('details')) d.open = open.has(d.querySelector('summary .name')?.textContent ?? d.getAttribute('data-menu'));
     for (const d of results.querySelectorAll('details')) d.open = openResults.has(d.querySelector('.name')?.textContent ?? '');
   }
-  const drawMenus = () => menus.replaceChildren(...all ? [h('details', { class: 'menu', 'data-menu': 'all' }, h('summary', {}, `All ${fw.settings.length} settings, A to Z`), ...fw.settings.map((s) => entry(s, false)))] : Object.keys(fw.menus).filter((id) => menuPath(fw, id).length === 1).map(menuBlock).filter((b) => b !== null));
+  const drawMenus = () => menus.replaceChildren(...all ? [h('details', { class: 'menu', 'data-menu': 'all' }, h('summary', {}, t('All {n} settings, A to Z', { n: fw.settings.length })), ...fw.settings.map((s) => entry(s, false)))] : Object.keys(fw.menus).filter((id) => menuPath(fw, id).length === 1).map(menuBlock).filter((b) => b !== null));
 
   /** @param {Problem} problem */
   function explain(problem) {
     const { setting } = problem;
     if (setting && problem.kind === 'locked') {
-      return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, setting.state === 'unsupported' ? `This board does not support ${setting.name}.` : `${setting.name} is not changeable on this board.`)),
-        setting.state === 'hidden' && h('p', { class: 'hint' }, 'It is in the BIOS file, but the board did not show it. It may show up with another processor or BIOS version.'),
-        h('p', {}, h('a', { href: `../#${setting.id}` }, 'Look for other boards')));
+      return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, setting.state === 'unsupported' ? t('The board does not support {name}.', { name: setting.name }) : t('{name} is not changeable on this board.', { name: setting.name }))),
+        setting.state === 'hidden' && h('p', { class: 'hint' }, t('It is in the BIOS file, but the board did not show it. It may show up with another processor or BIOS version.')),
+        h('p', {}, h('a', { href: `../#${setting.id}` }, t('Look for other boards'))));
     }
-    if (setting && problem.kind === 'alone') return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, setting.name), ' needs a guide of its own, so it was left out here.'), h('p', {}, h('a', { href: writeLink([{ setting, value: null }]) }, `Open the guide for ${setting.name}`)));
+    if (setting && problem.kind === 'alone') return h('div', { class: 'panel notice' }, h('p', {}, t('{name} needs a guide of its own, so it was left out here.', { name: setting.name })), h('p', {}, h('a', { href: writeLink([{ setting, value: null }]) }, t('Open the guide for {name}', { name: setting.name }))));
     if (setting) {
-      const text = problem.kind === 'missing-value' ? `Which value do you want for ${setting.name}?` : `${setting.name} has no value "${problem.input}". It can be:`;
+      const text = problem.kind === 'missing-value' ? t('Which value do you want for {name}?', { name: setting.name }) : t('{name} has no value "{value}". It can be:', { name: setting.name, value: problem.input });
       return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, text)), values(setting));
     }
-    const text = problem.kind === 'ambiguous' ? `There is more than one "${problem.input}". Which one do you mean?` : `There is no setting "${problem.input}" in this guide.`;
+    const text = problem.kind === 'ambiguous' ? t('There is more than one "{name}". Which one do you mean?', { name: problem.input }) : t('There is no setting "{name}" in this guide.', { name: problem.input });
     return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, text)),
-      problem.suggestions.length ? h('p', { class: 'hint' }, problem.kind === 'ambiguous' ? 'They are in different menus:' : 'Did you mean one of these?') : h('p', { class: 'hint' }, 'It may have another name, or this board hides it. Try the search.'),
+      problem.suggestions.length ? h('p', { class: 'hint' }, problem.kind === 'ambiguous' ? t('They are in different menus:') : t('Did you mean one of these?')) : h('p', { class: 'hint' }, t('It may have another name, or this board hides it. Try the search.')),
       ...problem.suggestions.map((s) => entry(s, true)));
   }
 
   app.replaceChildren(
     ...problems.map(explain),
     h('section', { class: 'panel' },
-      h('h1', {}, 'Which BIOS setting do you want to change?'),
+      h('h1', {}, t('Which BIOS setting do you want to change?')),
       h('p', { class: 'hint' }, all
-        ? 'Choose a setting and a value, then your board. You get a step-by-step guide with pictures. Choose more than one to put them into one guide.'
-        : 'Choose a setting and a value. You get a link to a step-by-step guide with pictures. Choose more than one to put them into one guide.'),
-      h('label', { class: 'field' }, h('span', {}, 'Search'), box), results, all && menus),
-    all ? all.boards : h('section', { class: 'panel' }, h('h2', {}, 'All menus'), menus),
+        ? t('Choose a setting and a value, then your board. You get a step-by-step guide with pictures. Choose more than one to put them into one guide.')
+        : t('Choose a setting and a value. You get a link to a step-by-step guide with pictures. Choose more than one to put them into one guide.')),
+      h('label', { class: 'field' }, h('span', {}, t('Search')), box), results, all && menus),
+    all ? all.boards : h('section', { class: 'panel' }, h('h2', {}, t('All menus')), menus),
     tray,
   );
   redraw();

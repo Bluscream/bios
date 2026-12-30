@@ -30,19 +30,24 @@
  * }} Step
  */
 
+import { t } from './i18n.js';
+
 const ON = ['on', 'enable', 'yes', 'true'];
 const OFF = ['off', 'disable', 'no', 'false'];
 
 /** Readable form for links: "Re-Size BAR Support" -> "re-size-bar-support". @param {string} text */
 export function slug(text) {
-  const t = text.trim().toLowerCase();
-  if (t === '+') return 'plus';
-  if (t === '-') return 'minus';
-  return t.replace(/^-(?=\d)/, 'minus-').replace(/^\+(?=\d)/, 'plus-').replaceAll('℃', 'c').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const low = text.trim().toLowerCase();
+  if (low === '+') return 'plus';
+  if (low === '-') return 'minus';
+  return low.replace(/^-(?=\d)/, 'minus-').replace(/^\+(?=\d)/, 'plus-').replaceAll('℃', 'c').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
 /** Form for comparing, without any separators. @param {string} text */
 const compact = (text) => slug(text).replaceAll('-', '');
+
+/** Lower case words of any language, without accents. @param {string} text */
+const plain = (text) => text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** @param {string} text */
 function decode(text) {
@@ -88,18 +93,18 @@ function distance(a, b) {
 
 /** Searches names, menus and other common names; the best matches come first. @param {Firmware} fw @param {string} query @returns {Setting[]} */
 export function search(fw, query) {
-  const words = slug(query).split('-').filter(Boolean);
+  const words = plain(query).split(' ').filter(Boolean);
   const whole = compact(query);
-  if (!whole) return [];
+  if (!words.length) return [];
   return fw.settings
     .map((setting) => {
       const names = [...namesOf(setting), ...(setting.similar ?? [])];
       const compacts = names.map(compact);
-      const all = `${compacts.join(' ')} ${compact(menuText(fw, setting.menu))} ${compact(setting.about ?? '')}`;
+      const all = `${compacts.join(' ')} ${compact(menuText(fw, setting.menu))} ${plain(`${setting.about ?? ''} ${setting.about ? t(setting.about) : ''}`)}`;
       let score = 0;
-      if (compacts.includes(whole)) score = 100;
-      else if (compacts.some((n) => n.startsWith(whole))) score = 80;
-      else if (compacts.some((n) => n.includes(whole))) score = 60;
+      if (whole && compacts.includes(whole)) score = 100;
+      else if (whole && compacts.some((n) => n.startsWith(whole))) score = 80;
+      else if (whole && compacts.some((n) => n.includes(whole))) score = 60;
       else if (words.every((w) => compacts.some((n) => n.includes(w)))) score = 50;
       else if (words.every((w) => all.includes(w))) score = 30;
       return { setting, score };
@@ -262,16 +267,19 @@ function walk(fw, from, to) {
   let shared = 0;
   while (shared < here.length && here[shared] === there[shared]) shared++;
   const up = here.length - shared;
-  const esc = up === 1 ? '**Esc** once' : `**Esc** ${up} times`;
+  const esc = up === 1 ? t('**Esc** once') : t('**Esc** {n} times', { n: up });
   const root = there[0] ?? to;
   const tile = shared === 0 && from && here[0] !== 'ez-mode' && here[0] !== 'hardware-monitor' && (root === 'settings' || root === 'overclocking');
   if (up > 0 && from && !tile && here[0] !== 'ez-mode') {
     const now = menu(fw, from);
-    const goal = shared ? menu(fw, there[shared - 1] ?? to).name : 'the main page';
+    const goal = shared ? menu(fw, there[shared - 1] ?? to).name : t('the main page');
     const image = now.images[0];
+    const cross = here[0] === 'hardware-monitor';
+    const text = up > 1 ? (cross ? t('Go back to **{goal}**: press {esc}, or click the marked X {n} times.', { goal, esc, n: up }) : t('Go back to **{goal}**: press {esc}, or click the marked arrow {n} times.', { goal, esc, n: up }))
+      : (cross ? t('Go back to **{goal}**: press {esc}, or click the marked X.', { goal, esc }) : t('Go back to **{goal}**: press {esc}, or click the marked arrow.', { goal, esc }));
     steps.push({
-      kind: 'back', text: `Go back to **${goal}**: press ${esc}, or click the marked ${here[0] === 'hardware-monitor' ? 'X' : 'arrow'}${up > 1 ? ` ${up} times` : ''}.`,
-      notes: shared ? [] : ['Stop at the main page. One more Esc there asks "Quit without saving?" with **Yes** already chosen, which drops your changes.'],
+      kind: 'back', text,
+      notes: shared ? [] : [t('Stop at the main page. One more Esc there asks "Quit without saving?" with **Yes** already chosen, which drops your changes.')],
       keys: Array.from({ length: up }, () => 'Esc'), target: goal,
       ...(image ? { image, box: now.back } : { drawing: { title: menuText(fw, from), rows: [{ name: '← Back (Esc)' }], target: 0, popup: false } }),
     });
@@ -283,20 +291,20 @@ function walk(fw, from, to) {
     if (tile && id === root) {
       const image = menu(fw, from).images[0];
       steps.push({
-        kind: 'open', menu: id, text: `Click **${root === 'settings' ? 'SETTINGS' : 'OC'}** on the left.`, target: next.name,
-        notes: [`With the keyboard: press ${esc} to get to the main page, no more than that. Then move to the tile with the arrow keys and press Enter.`],
+        kind: 'open', menu: id, text: t('Click **{name}** on the left.', { name: root === 'settings' ? 'SETTINGS' : 'OC' }), target: next.name,
+        notes: [t('With the keyboard: press {esc} to get to the main page, no more than that. Then move to the tile with the arrow keys and press Enter.', { esc })],
         keys: [...Array.from({ length: up }, () => 'Esc'), '←→↑↓', 'Enter'],
-        ...(image && place ? { image, box: place.box } : { drawing: { title: 'Main page', rows: [{ name: next.name }], target: 0, popup: false } }),
+        ...(image && place ? { image, box: place.box } : { drawing: { title: t('Main page'), rows: [{ name: next.name }], target: 0, popup: false } }),
       });
       continue;
     }
     const top = next.parent === null;
     /** @type {string[]} */ const notes = [];
-    if (place?.scrolled) notes.push('The list is long. Scroll down until you see this line.');
-    if (top && !steps.length) notes.push('Do not press Esc on this page: it asks "Quit without saving?" with **Yes** already chosen.');
-    if (id === 'hardware-monitor') notes.push('A mouse is easier than the keyboard on this page.');
+    if (place?.scrolled) notes.push(t('The list is long. Scroll down until you see this line.'));
+    if (top && !steps.length) notes.push(t('Do not press Esc on this page: it asks "Quit without saving?" with **Yes** already chosen.'));
+    if (id === 'hardware-monitor') notes.push(t('A mouse is easier than the keyboard on this page.'));
     steps.push({
-      kind: 'open', menu: id, text: `Open **${top ? { settings: 'SETTINGS', overclocking: 'OC', 'oc-profiles': 'OC PROFILE' }[id] ?? next.name.toUpperCase() : next.name}**.`,
+      kind: 'open', menu: id, text: t('Open **{name}**.', { name: top ? { settings: 'SETTINGS', overclocking: 'OC', 'oc-profiles': 'OC PROFILE' }[id] ?? next.name.toUpperCase() : next.name }),
       notes, keys: [top ? '←→↑↓' : '↓', 'Enter'], target: next.name,
       ...(place ? { image: place.image, box: place.box } : { drawing: drawMenu(fw, next.parent ?? id, next.name) }),
     });
@@ -310,34 +318,34 @@ function change(fw, choice, all) {
   const place = setting.at[0];
   const need = setting.needs;
   /** @type {string[]} */ const notes = [];
-  if (place?.scrolled) notes.push('The list is long. Scroll down until you see this line.');
+  if (place?.scrolled) notes.push(t('The list is long. Scroll down until you see this line.'));
   if (need && !all.some((c) => c.setting.id === need.id && c.value === need.value)) {
     const other = fw.settings.find((s) => s.id === need.id)?.name ?? need.id;
-    notes.push(`This line is ${need.why === 'grey' ? 'grey' : 'missing'} unless **${other}** is set to **${need.value}**.`);
+    notes.push(need.why === 'grey' ? t('This line is grey unless **{other}** is set to **{value}**.', { other, value: need.value }) : t('This line is missing unless **{other}** is set to **{value}**.', { other, value: need.value }));
   }
-  if (!place) notes.push('Your BIOS may not show this line. It is in the BIOS file, but we have no picture of it.');
-  if (menuPath(fw, setting.menu)[0] === 'overclocking' && setting.id !== 'oc-explore-mode') notes.push('Line missing? Set **OC Explore Mode** at the top of the OC page to **Expert**.');
-  if (setting.note) notes.push(setting.note);
+  if (!place) notes.push(t('Your BIOS may not show this line. It is in the BIOS file, but we have no picture of it.'));
+  if (menuPath(fw, setting.menu)[0] === 'overclocking' && setting.id !== 'oc-explore-mode') notes.push(t('Line missing? Set **OC Explore Mode** at the top of the OC page to **Expert**.'));
+  if (setting.note) notes.push(t(setting.note));
   const where = place ? { image: place.image, box: place.box } : { drawing: drawMenu(fw, setting.menu, setting.name) };
   const base = { notes, choice, target: setting.name, ...where };
 
-  if (setting.kind === 'switch') return [{ ...base, kind: 'switch', text: `Click **${setting.name}** until it is **${value}**.`, keys: ['←→↑↓', 'Enter'] }];
+  if (setting.kind === 'switch') return [{ ...base, kind: 'switch', text: t('Click **{name}** until it is **{value}**.', { name: setting.name, value: value ?? '' }), keys: ['←→↑↓', 'Enter'] }];
   if (setting.kind === 'number' || setting.kind === 'voltage') {
-    if (value === 'Auto') notes.push('This BIOS stores Auto as 0. Check that the line shows **Auto** afterwards.');
-    return [{ ...base, kind: 'type', text: `Go to **${setting.name}**, type **${value === 'Auto' ? 0 : value}** and press Enter.`, keys: ['↓', ...String(value === 'Auto' ? 0 : value), 'Enter'] }];
+    if (value === 'Auto') notes.push(t('This BIOS stores Auto as 0. Check that the line shows **Auto** afterwards.'));
+    return [{ ...base, kind: 'type', text: t('Go to **{name}**, type **{value}** and press Enter.', { name: setting.name, value: value === 'Auto' ? 0 : value ?? '' }), keys: ['↓', ...String(value === 'Auto' ? 0 : value), 'Enter'] }];
   }
   const listed = value !== null ? setting.list?.boxes[value] : undefined;
   const list = setting.list && listed ? { image: setting.list.image, box: listed } : null;
-  if (setting.kind === 'direct') return [{ ...base, ...list, kind: 'value', text: `Choose **${value}** for ${setting.name}.`, target: value ?? setting.name, keys: ['Click'] }];
+  if (setting.kind === 'direct') return [{ ...base, ...list, kind: 'value', text: t('Choose **{value}** for {name}.', { name: setting.name, value: value ?? '' }), target: value ?? setting.name, keys: ['Click'] }];
 
-  if (value !== null) notes.unshift(`Does it already show **${value}**? Then there is nothing to change here.`);
+  if (value !== null) notes.unshift(t('Does it already show **{value}**? Then there is nothing to change here.', { value }));
   /** @type {Step[]} */
-  const steps = [{ ...base, kind: 'pick', text: `Open **${setting.name}**.`, keys: ['↓', 'Enter'] }];
+  const steps = [{ ...base, kind: 'pick', text: t('Open **{name}**.', { name: setting.name }), keys: ['↓', 'Enter'] }];
   if (value !== null) {
-    steps.push({ kind: 'value', text: `Choose **${value}**.`, notes: list ? [] : ['Your list can have another order, or more or fewer lines.'], keys: ['↑↓', 'Enter'], target: value, choice, ...(list ?? { drawing: drawList(setting, value) }) });
+    steps.push({ kind: 'value', text: t('Choose **{value}**.', { value }), notes: list ? [] : [t('Your list can have another order, or more or fewer lines.')], keys: ['↑↓', 'Enter'], target: value, choice, ...(list ?? { drawing: drawList(setting, value) }) });
   } else {
-    const after = setting.after ?? 'The BIOS asks before it does anything. Read the question, then choose **Yes** to go on or **No** to stop.';
-    steps.push({ kind: 'question', text: after, notes: [], keys: ['←→', 'Enter'], target: setting.question ? 'Yes' : 'the next step', choice, ...(setting.question ?? {}) });
+    const after = t(setting.after ?? 'The BIOS asks before it does anything. Read the question, then choose **Yes** to go on or **No** to stop.');
+    steps.push({ kind: 'question', text: after, notes: [], keys: ['←→', 'Enter'], target: setting.question ? 'Yes' : t('the next step'), choice, ...(setting.question ?? {}) });
   }
   return steps;
 }
@@ -346,16 +354,16 @@ function change(fw, choice, all) {
 export function buildGuide(fw, choices) {
   const sorted = inMenuOrder(fw, choices);
   /** @type {Step[]} */ const steps = [];
-  const risks = [...new Set(sorted.flatMap((c) => c.setting.risk ?? []))].map((r) => fw.risks[r] ?? r);
-  if (risks.length) steps.push({ kind: 'warn', text: 'Read this before you start.', notes: risks, keys: [] });
+  const risks = [...new Set(sorted.flatMap((c) => c.setting.risk ?? []))].map((r) => t(fw.risks[r] ?? r));
+  if (risks.length) steps.push({ kind: 'warn', text: t('Read this before you start.'), notes: risks, keys: [] });
   steps.push({
-    kind: 'enter', text: `Restart the PC. As soon as the screen goes dark, tap **${fw.enterKey}** again and again until the BIOS opens.`,
-    notes: ['Windows came up instead? Restart (not "Shut down") and start tapping earlier.'], keys: [fw.enterKey],
+    kind: 'enter', text: t('Restart the PC. As soon as the screen goes dark, tap **{key}** again and again until the BIOS opens.', { key: fw.enterKey }),
+    notes: [t('Windows came up instead? Restart (not "Shut down") and start tapping earlier.')], keys: [fw.enterKey],
   });
   /** @type {(ez: boolean) => Step} */
   const mode = (ez) => ({
-    kind: 'mode', text: `Does your screen look like this? Press **F7** to change to ${ez ? 'EZ Mode' : 'the advanced page'}.`,
-    notes: [`If you see ${ez ? '"EZ Mode" with switches at the bottom' : 'the big SETTINGS and OC tiles'} already, just go on.`], keys: ['F7'], target: 'F7', image: ez ? 'main' : 'ez', box: [690, 2, 220, 24],
+    kind: 'mode', text: ez ? t('Does your screen look like this? Press **F7** to change to EZ Mode.') : t('Does your screen look like this? Press **F7** to change to the advanced page.'),
+    notes: [ez ? t('If you see "EZ Mode" with switches at the bottom already, just go on.') : t('If you see the big SETTINGS and OC tiles already, just go on.')], keys: ['F7'], target: 'F7', image: ez ? 'main' : 'ez', box: [690, 2, 220, 24],
   });
   /** @type {string | null} */ let open = null;
   for (const choice of sorted) {
@@ -369,12 +377,12 @@ export function buildGuide(fw, choices) {
     const list = sorted.map((c) => `**${c.setting.name}**${c.value === null ? '' : `: ${c.value}`}`);
     const own = sorted.every((c) => c.setting.kind !== 'action');
     steps.push({
-      kind: 'save', text: 'Press **F10**. Check the list of changes, then choose **Yes**.',
-      notes: [...(own ? [`The list should only show: ${list.join(', ')}.`, 'Something else in the list? Choose **No** and look at it again. A setting that already had the right value is not in the list.'] : []), 'The PC then restarts.'],
+      kind: 'save', text: t('Press **F10**. Check the list of changes, then choose **Yes**.'),
+      notes: [...(own ? [t('The list should only show: {list}.', { list: list.join(', ') }), t('Something else in the list? Choose **No** and look at it again. A setting that already had the right value is not in the list.')] : []), t('The PC then restarts.')],
       keys: ['F10', 'Enter'], target: 'Yes', image: 'save-question', box: [390, 485, 139, 32],
     });
   }
-  steps.push({ kind: 'done', text: 'Done.', notes: [], keys: [] });
+  steps.push({ kind: 'done', text: t('Done.'), notes: [], keys: [] });
   return steps;
 }
 

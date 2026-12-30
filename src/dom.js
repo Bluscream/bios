@@ -1,4 +1,5 @@
-/** Small helpers for building pages without HTML strings, plus the parts that both pages share. */
+/** Small helpers for building pages without HTML strings, plus the parts that all pages share. */
+import { LANGUAGES, chooseLanguage, language, t } from './i18n.js';
 
 /** @typedef {Node | string | null | false | undefined} Child */
 
@@ -36,10 +37,10 @@ export async function copy(button, text) {
   button.dataset.label = label;
   try {
     await navigator.clipboard.writeText(text);
-    button.textContent = 'Copied';
+    button.textContent = t('Copied');
   } catch (error) {
     if (!(error instanceof DOMException) && !(error instanceof TypeError)) throw error;
-    window.prompt('Copy this link:', text); // no clipboard access, for example without https
+    window.prompt(t('Copy this link:'), text); // no clipboard access, for example without https
   }
   setTimeout(() => { button.textContent = label; }, 1500);
 }
@@ -53,13 +54,22 @@ export async function getJson(url) {
 
 const SYSTEM_DARK = matchMedia('(prefers-color-scheme: dark)');
 
+/** Translates the fixed texts of the page and adds the list of languages. */
+export function wireHeader() {
+  for (const node of document.querySelectorAll('[data-t]')) node.textContent = t(node.textContent ?? '');
+  const list = h('select', { class: 'input language', 'aria-label': t('Language'), title: t('Language') }, ...Object.entries(LANGUAGES).map(([id, name]) => h('option', { value: id, lang: id, selected: id === language }, name)));
+  list.addEventListener('change', () => chooseLanguage(list.value));
+  byId('btnTheme').before(list);
+  wireTheme();
+}
+
 /** Light/dark button; follows the system until it is pressed and stores nothing, as in tools/calc. */
-export function wireTheme() {
+function wireTheme() {
   const button = byId('btnTheme');
   const isDark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : SYSTEM_DARK.matches);
   const sync = () => {
     button.textContent = isDark() ? '☀' : '☾';
-    button.title = isDark() ? 'Switch to light mode' : 'Switch to dark mode';
+    button.title = isDark() ? t('Switch to light mode') : t('Switch to dark mode');
   };
   button.addEventListener('click', () => {
     document.documentElement.dataset.theme = isDark() ? 'light' : 'dark';

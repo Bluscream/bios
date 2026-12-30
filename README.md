@@ -16,6 +16,10 @@ A board's `data.json` holds what it can change in `settings`. `locked` holds kno
 
 ## Development
 
+### Languages
+
+The English texts are in the code and in `data.json`. `lang/<language>.json` holds the others, with the English text as the key; a missing one stays English. Names from the BIOS are not translated, because the screens show them in English. The tests list missing and unused texts. For a new language, add its file and a line in `src/i18n.js`. `?lang=de` in the address opens a page in German.
+
 ### Manuals
 
 Next to each `manuals/<id>.pdf`, an unchanged copy of the maker's file, is `<id>.json` with its details, sections and text, and `<id>/` with a picture of every page. `tools/index-manuals.py` makes the index, the list of all manuals (`manuals/index.json`) and `<firmware>/manual.json`, which says where a setting, a menu or a step is explained. To add a manual, see the top of that file.

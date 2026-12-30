@@ -1,6 +1,7 @@
 /** The guide itself: one step per screen. */
 import { copy, h, rich } from './dom.js';
 import { buildGuide, closeUp, manualForStep, writeLink } from './guide.js';
+import { t } from './i18n.js';
 import { manualButton } from './manual-view.js';
 
 /**
@@ -36,7 +37,7 @@ const memory = {
 /** A list in the style of the BIOS, for steps without a picture. @param {Drawing} drawing @param {() => void} next */
 function drawn(drawing, next) {
   return h('figure', { class: 'drawn' },
-    h('figcaption', {}, 'No picture of this screen. This is a drawing, not a photo:'),
+    h('figcaption', {}, t('No picture of this screen. This is a drawing, not a photo:')),
     h('div', { class: `fake${drawing.popup ? ' popup' : ''}` }, h('div', { class: 'fake-title' }, drawing.title),
       ...drawing.rows.map((row, i) => (i === drawing.target
         ? h('button', { class: 'fake-row target', type: 'button', onclick: next }, h('span', { class: 'fake-arrow', 'aria-hidden': 'true' }, '➜'), row.name)
@@ -49,16 +50,16 @@ export function showGuide({ fw, app, signal }, choices) {
   const link = writeLink(choices);
   const key = `bios-guide:${fw.id}:${link}`;
   const names = choices.map((c) => c.setting.name + (c.value === null ? '' : `: ${c.value}`));
-  document.title = `${names.join(', ')} · BIOS guide`;
+  document.title = `${names.join(', ')} · ${t('BIOS guide')}`;
   let at = Math.min(memory.read(key), steps.length - 1);
   let whole = !PHONE.matches;
 
   const stage = h('div', { class: 'stage' });
-  const back = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => go(at - 1) }, 'Back');
-  const next = h('button', { class: 'btn', type: 'button', onclick: () => go(at + 1) }, 'Next');
+  const back = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => go(at - 1) }, t('Back'));
+  const next = h('button', { class: 'btn', type: 'button', onclick: () => go(at + 1) }, t('Next'));
   const count = h('span', { class: 'count' });
-  const bar = h('progress', { max: steps.length, 'aria-label': 'Progress' });
-  const copyButton = h('button', { class: 'btn btn-ghost small', type: 'button', onclick: () => void copy(copyButton, new URL(link, location.href).href) }, 'Copy link');
+  const bar = h('progress', { max: steps.length, 'aria-label': t('Progress') });
+  const copyButton = h('button', { class: 'btn btn-ghost small', type: 'button', onclick: () => void copy(copyButton, new URL(link, location.href).href) }, t('Copy link'));
 
   /** @param {number} to */
   function go(to) {
@@ -89,23 +90,23 @@ export function showGuide({ fw, app, signal }, choices) {
     path.setAttribute('d', ARROW);
     svg.append(path);
     const inner = h('div', { class: 'inner', style: `width:${(image.w / part.w) * 100}%;height:${(image.h / part.h) * 100}%;left:${(-part.x / part.w) * 100}%;top:${(-part.y / part.h) * 100}%` },
-      h('img', { src: image.src, width: image.w, height: image.h, alt: `BIOS screen. The marked spot is ${step.target ?? ''}.` }),
-      h('button', { class: 'spot', type: 'button', 'aria-label': `${step.target ?? 'Marked spot'}: go to the next step`, style: `left:${px(x)};top:${py(y)};width:${px(w)};height:${py(height)}`, onclick: () => go(at + 1) }),
+      h('img', { src: image.src, width: image.w, height: image.h, alt: t('BIOS screen. The marked spot is {name}.', { name: step.target ?? '' }) }),
+      h('button', { class: 'spot', type: 'button', 'aria-label': t('{name}: go to the next step', { name: step.target ?? t('Marked spot') }), style: `left:${px(x)};top:${py(y)};width:${px(w)};height:${py(height)}`, onclick: () => go(at + 1) }),
       svg);
     return h('figure', { class: 'shot' }, h('div', { class: 'frame', style: `aspect-ratio:${part.w}/${part.h}` }, inner),
-      h('figcaption', {}, h('span', { class: 'hint' }, 'Picture from one PC. Its values are examples, not advice.'),
-        h('button', { class: 'btn btn-ghost small', type: 'button', onclick: () => { whole = !whole; draw(); } }, whole ? 'Zoom in' : 'Whole screen')));
+      h('figcaption', {}, h('span', { class: 'hint' }, t('Picture from one PC. Its values are examples, not advice.')),
+        h('button', { class: 'btn btn-ghost small', type: 'button', onclick: () => { whole = !whole; draw(); } }, whole ? t('Zoom in') : t('Whole screen'))));
   }
 
   /** @param {Step} step @returns {(Node | null)[]} */
   function body(step) {
     if (step.kind === 'warn') return [h('ul', { class: 'warning' }, ...step.notes.map((n) => h('li', {}, ...rich(n))))];
-    if (step.kind === 'enter') return [h('div', { class: 'big-key', 'aria-hidden': 'true' }, h('kbd', {}, fw.enterKey === 'Delete' ? 'Del' : fw.enterKey))];
+    if (step.kind === 'enter') return [h('div', { class: 'big-key', 'aria-hidden': 'true' }, h('kbd', {}, fw.enterKey === 'Delete' ? t('Del') : fw.enterKey))];
     if (step.kind === 'done') {
-      return [h('p', {}, 'The PC restarts with the new settings. Windows or Linux should start as usual.'), h('p', {}, 'It does not start any more? See "If the PC does not start any more" below.'),
-        h('p', {}, h('a', { class: 'btn btn-ghost', href: '#' }, 'Change another setting'))];
+      return [h('p', {}, t('The PC restarts with the new settings. Windows or Linux should start as usual.')), h('p', {}, t('It does not start any more? See "If the PC does not start any more" below.')),
+        h('p', {}, h('a', { class: 'btn btn-ghost', href: '#' }, t('Change another setting')))];
     }
-    return [picture(step) ?? (step.drawing ? drawn(step.drawing, () => go(at + 1)) : h('p', { class: 'panel notice' }, 'We have no picture of this question.'))];
+    return [picture(step) ?? (step.drawing ? drawn(step.drawing, () => go(at + 1)) : h('p', { class: 'panel notice' }, t('We have no picture of this question.')))];
   }
 
   function draw() {
@@ -115,15 +116,15 @@ export function showGuide({ fw, app, signal }, choices) {
     stage.className = `stage ${step.kind}`;
     stage.replaceChildren(
       h('h1', { tabindex: '-1' }, ...rich(step.text)),
-      step.keys.length > 0 && step.kind !== 'enter' ? h('p', { class: 'keys' }, h('span', { class: 'hint' }, 'Keys: '), ...step.keys.flatMap((k) => [h('kbd', {}, k), ' '])) : '',
+      step.keys.length > 0 && step.kind !== 'enter' ? h('p', { class: 'keys' }, h('span', { class: 'hint' }, `${t('Keys')}: `), ...step.keys.flatMap((k) => [h('kbd', {}, k), ' '])) : '',
       ...body(step).filter((n) => n !== null),
       ...(plain ? [] : step.notes.map((n) => h('p', { class: 'note' }, ...rich(n)))),
-      manualButton('../manuals/', manualForStep(fw, step), step.kind === 'done' ? 'If the PC does not start' : 'Manual') ?? '',
+      manualButton('../manuals/', manualForStep(fw, step), step.kind === 'done' ? t('If the PC does not start') : t('Manual')) ?? '',
     );
     back.disabled = at === 0;
     next.hidden = at === steps.length - 1;
-    next.textContent = plain ? 'I understand, start' : 'Next';
-    count.textContent = `Step ${at + 1} of ${steps.length}`;
+    next.textContent = plain ? t('I understand, start') : t('Next');
+    count.textContent = t('Step {n} of {total}', { n: at + 1, total: steps.length });
     bar.value = at + 1;
     const coming = steps[at + 1]?.image;
     const image = coming ? fw.images[coming] : undefined;
@@ -140,10 +141,10 @@ export function showGuide({ fw, app, signal }, choices) {
   PHONE.addEventListener('change', () => { whole = !PHONE.matches; draw(); }, { signal });
 
   app.replaceChildren(
-    h('div', { class: 'guide-head' }, h('ul', { class: 'chips', 'aria-label': 'This guide changes' }, ...names.map((n) => h('li', { class: 'chip static' }, n))),
-      h('div', { class: 'tray-actions' }, copyButton, h('a', { class: 'btn btn-ghost small', href: '#' }, 'All settings'))),
-    h('section', { class: 'panel guide', 'aria-label': 'Guide' }, stage),
-    h('nav', { class: 'steps', 'aria-label': 'Steps' }, back, h('div', { class: 'progress' }, count, bar), next),
+    h('div', { class: 'guide-head' }, h('ul', { class: 'chips', 'aria-label': t('This guide changes') }, ...names.map((n) => h('li', { class: 'chip static' }, n))),
+      h('div', { class: 'tray-actions' }, copyButton, h('a', { class: 'btn btn-ghost small', href: '#' }, t('All settings')))),
+    h('section', { class: 'panel guide', 'aria-label': t('Guide') }, stage),
+    h('nav', { class: 'steps', 'aria-label': t('Steps') }, back, h('div', { class: 'progress' }, count, bar), next),
   );
   draw();
 }
