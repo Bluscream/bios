@@ -70,6 +70,7 @@ function wireTheme() {
   const sync = () => {
     button.textContent = isDark() ? '☀' : '☾';
     button.title = isDark() ? t('Switch to light mode') : t('Switch to dark mode');
+    button.setAttribute('aria-label', button.title); // the label in the HTML is English and wins over the title
   };
   button.addEventListener('click', () => {
     document.documentElement.dataset.theme = isDark() ? 'light' : 'dark';
