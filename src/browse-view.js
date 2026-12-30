@@ -1,6 +1,7 @@
 /** Search, menus and the picker that builds a link. */
-import { copy, h, manualLink } from './dom.js';
-import { buildGuide, coverage, findValue, manualPage, menuPath, menuText, needsValue, search, slug, writeLink } from './guide.js';
+import { copy, h } from './dom.js';
+import { buildGuide, coverage, findValue, manualFor, menuPath, menuText, needsValue, search, slug, writeLink } from './guide.js';
+import { manualButton } from './manual-view.js';
 
 /**
  * @typedef {import('./guide.js').Firmware} Firmware
@@ -86,9 +87,8 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
         !all && withPath && h('span', { class: 'hint path' }, menuText(fw, setting.menu)), (all || withPath) && under(setting)));
     details.addEventListener('toggle', () => {
       if (!details.open || details.childElementCount > 1) return;
-      const page = manualPage(fw, setting);
       details.append(h('div', { class: 'body' }, setting.about && h('p', {}, setting.about), values(setting), !all && h('p', { class: 'hint' }, COVERAGE[coverage(buildGuide(fw, [sample]))]),
-        page !== null && fw.manual && manualLink(fw.manual.id, page, fw.manual.settings[setting.id] ? 'In the manual' : 'This menu in the manual')));
+        manualButton('../manuals/', manualFor(fw, setting))));
     });
     return details;
   }

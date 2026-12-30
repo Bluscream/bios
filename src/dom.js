@@ -23,9 +23,6 @@ export function h(tag, props = {}, ...children) {
 /** Turns **marked** words into bold text. @param {string} text @returns {Node[]} */
 export const rich = (text) => text.split('**').map((part, i) => (i % 2 ? h('strong', {}, part) : document.createTextNode(part)));
 
-/** A link to a page of the manual, from the page of a board. @param {string} id @param {number} page @param {string} text */
-export const manualLink = (id, page, text) => h('p', { class: 'manual' }, h('a', { href: `../manuals/${encodeURIComponent(id)}.pdf#page=${page}`, target: '_blank', rel: 'noopener' }, `${text}, page ${page}`));
-
 /** @param {string} id */
 export function byId(id) {
   const node = document.getElementById(id);

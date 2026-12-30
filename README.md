@@ -16,7 +16,9 @@ A board's `data.json` holds what it can change in `settings`. `locked` holds kno
 
 ## Development
 
-Each board's manual is in `manuals/`, an unchanged copy of the maker's file, listed in `manuals/manuals.json`.
+### Manuals
+
+Next to each `manuals/<id>.pdf`, an unchanged copy of the maker's file, is `<id>.json` with its details, sections and text, and `<id>/` with a picture of every page. `tools/index-manuals.py` makes the index, the list of all manuals (`manuals/index.json`) and `<firmware>/manual.json`, which says where a setting, a menu or a step is explained. To add a manual, see the top of that file.
 
 Static files without a build step; GitHub Pages serves the `master` branch.
 

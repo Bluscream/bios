@@ -16,9 +16,9 @@
  * @typedef {{
  *   id: string, vendor: string, board: string, boardCode: string, biosDate: string, enterKey: string,
  *   images: Record<string, { src: string, w: number, h: number }>, menus: Record<string, Menu>,
- *   risks: Record<string, string>, settings: Setting[], locked?: Setting[], manual?: Manual
- * }} Firmware
- * @typedef {{ id: string, enter: number, clearCmos: number, menus: Record<string, number | null>, settings: Record<string, number> }} Manual pages of the PDF; null: this menu and those in it are not explained
+ *   risks: Record<string, string>, settings: Setting[], locked?: Setting[], manual?: Record<string, Ref[]>
+ * }} Firmware manual: places in the manuals, from manual.json
+ * @typedef {import('./manual-view.js').Ref} Ref
  *
  * @typedef {{ setting: Setting, value: string | null }} Choice value is null when the setting has none or none was given
  * @typedef {{ kind: 'unknown-setting' | 'unknown-value' | 'missing-value' | 'ambiguous' | 'alone' | 'locked', input: string, setting?: Setting, suggestions: Setting[] }} Problem
@@ -26,7 +26,7 @@
  * @typedef {{ title: string, rows: { name: string, value?: string }[], target: number, popup: boolean }} Drawing
  * @typedef {{
  *   kind: 'warn' | 'enter' | 'mode' | 'open' | 'back' | 'pick' | 'value' | 'type' | 'switch' | 'question' | 'save' | 'done',
- *   text: string, notes: string[], keys: string[], image?: string, box?: Box, target?: string, drawing?: Drawing, choice?: Choice
+ *   text: string, notes: string[], keys: string[], image?: string, box?: Box, target?: string, drawing?: Drawing, choice?: Choice, menu?: string
  * }} Step
  */
 
@@ -201,16 +201,28 @@ export function readLink(fw, hash) {
 /** @param {Choice[]} choices */
 export const writeLink = (choices) => `#${choices.map((c) => c.setting.id + (c.value === null ? '' : `=${/^[\d.]+$/.test(c.value) ? c.value : slug(c.value)}`)).join('&')}`;
 
-/** The page of the manual about a setting, or about its menu. @param {Firmware} fw @param {Setting} setting @returns {number | null} */
-export function manualPage(fw, setting) {
-  if (!fw.manual) return null;
-  const own = fw.manual.settings[setting.id];
-  if (own) return own;
-  for (const id of menuPath(fw, setting.menu).reverse()) {
-    const page = fw.manual.menus[id];
-    if (page !== undefined) return page;
+/** The places in the manuals about a setting, or else about its menu. @param {Firmware} fw @param {Setting} setting @returns {Ref[]} */
+export function manualFor(fw, setting) {
+  const own = fw.manual?.[`setting:${setting.id}`];
+  return own ?? manualForMenu(fw, setting.menu);
+}
+
+/** The places about a menu. The manuals often only explain the menu above it, but that is said there. @param {Firmware} fw @param {string} id @returns {Ref[]} */
+export function manualForMenu(fw, id) {
+  if (menuPath(fw, id).includes('secure-boot')) return []; // the manuals do not mention it, only the menu above
+  for (const m of menuPath(fw, id).reverse()) {
+    const refs = fw.manual?.[`menu:${m}`];
+    if (refs) return refs;
   }
-  return null;
+  return [];
+}
+
+/** The places that help with one step of a guide. @param {Firmware} fw @param {Step} step @returns {Ref[]} */
+export function manualForStep(fw, step) {
+  if (step.kind === 'open' && step.menu) return fw.manual?.[`menu:${step.menu}`] ?? [];
+  if (step.choice) return manualFor(fw, step.choice.setting);
+  const topic = { enter: 'enter', mode: 'keys', save: 'keys', done: 'clear-cmos' }[/** @type {string} */ (step.kind)];
+  return (topic && fw.manual?.[topic]) || [];
 }
 
 /** Order of the BIOS menus, so that nobody walks the same way twice. @param {Firmware} fw @param {Choice[]} choices */
@@ -271,7 +283,7 @@ function walk(fw, from, to) {
     if (tile && id === root) {
       const image = menu(fw, from).images[0];
       steps.push({
-        kind: 'open', text: `Click **${root === 'settings' ? 'SETTINGS' : 'OC'}** on the left.`, target: next.name,
+        kind: 'open', menu: id, text: `Click **${root === 'settings' ? 'SETTINGS' : 'OC'}** on the left.`, target: next.name,
         notes: [`With the keyboard: press ${esc} to get to the main page, no more than that. Then move to the tile with the arrow keys and press Enter.`],
         keys: [...Array.from({ length: up }, () => 'Esc'), '←→↑↓', 'Enter'],
         ...(image && place ? { image, box: place.box } : { drawing: { title: 'Main page', rows: [{ name: next.name }], target: 0, popup: false } }),
@@ -284,7 +296,7 @@ function walk(fw, from, to) {
     if (top && !steps.length) notes.push('Do not press Esc on this page: it asks "Quit without saving?" with **Yes** already chosen.');
     if (id === 'hardware-monitor') notes.push('A mouse is easier than the keyboard on this page.');
     steps.push({
-      kind: 'open', text: `Open **${top ? { settings: 'SETTINGS', overclocking: 'OC', 'oc-profiles': 'OC PROFILE' }[id] ?? next.name.toUpperCase() : next.name}**.`,
+      kind: 'open', menu: id, text: `Open **${top ? { settings: 'SETTINGS', overclocking: 'OC', 'oc-profiles': 'OC PROFILE' }[id] ?? next.name.toUpperCase() : next.name}**.`,
       notes, keys: [top ? '←→↑↓' : '↓', 'Enter'], target: next.name,
       ...(place ? { image: place.image, box: place.box } : { drawing: drawMenu(fw, next.parent ?? id, next.name) }),
     });

@@ -21,7 +21,8 @@ function show(fw) {
 }
 
 try {
-  const fw = /** @type {Firmware} */ (await getJson('data.json'));
+  const [data, manual] = await Promise.all([getJson('data.json'), getJson('manual.json').catch(() => undefined)]); // a guide also works without a manual
+  const fw = { .../** @type {Firmware} */ (data), .../** @type {Pick<Firmware, 'manual'>} */ (manual ? { manual } : {}) };
   byId('board').textContent = `${fw.board} (${fw.boardCode}), BIOS ${fw.id}`;
   addEventListener('hashchange', () => {
     show(fw);

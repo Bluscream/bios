@@ -24,8 +24,10 @@ const address = (fw, link) => `${encodeURIComponent(fw.id)}/${link}`;
 /** @param {Firmware} fw */
 const title = (fw) => [h('strong', {}, fw.board), h('span', { class: 'hint' }, `${fw.boardCode} · BIOS ${fw.id} · ${fw.biosDate}`)];
 
+/** First manual of each board. @type {Map<string, string>} */ const manuals = new Map();
+
 /** @param {Firmware} fw */
-const manual = (fw) => fw.manual && h('p', { class: 'manual' }, h('a', { href: `manuals/#${encodeURIComponent(fw.manual.id)}` }, 'Manual of this board'));
+const manual = (fw) => { const id = manuals.get(fw.id); return id && h('p', { class: 'manual' }, h('a', { href: `manuals/#${encodeURIComponent(id)}` }, 'Manual of this board')); };
 
 /** @param {Firmware[]} firmwares @param {Choice[]} choices */
 function boardList(firmwares, choices) {
@@ -53,6 +55,7 @@ const app = byId('app');
 try {
   const entries = /** @type {{ id: string }[]} */ (await getJson('firmwares.json'));
   const firmwares = /** @type {Firmware[]} */ (await Promise.all(entries.map((e) => getJson(`${encodeURIComponent(e.id)}/data.json`))));
+  for (const m of /** @type {{ id: string, firmwares: string[] }[]} */ (await getJson('manuals/index.json').catch(() => []))) for (const id of m.firmwares) if (!manuals.has(id)) manuals.set(id, m.id);
   const fw = catalogue(firmwares);
   const list = h('div', { class: 'boards' });
   const boards = h('section', { class: 'panel', id: 'boards' }, h('h2', { tabindex: '-1' }, 'Which board and BIOS do you have?'), list);

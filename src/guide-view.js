@@ -1,6 +1,7 @@
 /** The guide itself: one step per screen. */
-import { copy, h, manualLink, rich } from './dom.js';
-import { buildGuide, closeUp, manualPage, writeLink } from './guide.js';
+import { copy, h, rich } from './dom.js';
+import { buildGuide, closeUp, manualForStep, writeLink } from './guide.js';
+import { manualButton } from './manual-view.js';
 
 /**
  * @typedef {import('./guide.js').Step} Step
@@ -96,15 +97,6 @@ export function showGuide({ fw, app, signal }, choices) {
         h('button', { class: 'btn btn-ghost small', type: 'button', onclick: () => { whole = !whole; draw(); } }, whole ? 'Zoom in' : 'Whole screen')));
   }
 
-  /** What the manual of the board says about this step. @param {Step} step */
-  function manual(step) {
-    if (!fw.manual) return '';
-    if (step.kind === 'enter') return manualLink(fw.manual.id, fw.manual.enter, 'In the manual: Entering BIOS Setup');
-    if (step.kind === 'done') return manualLink(fw.manual.id, fw.manual.clearCmos, 'In the manual: Clear CMOS, if the PC does not start');
-    const page = step.choice && step.kind !== 'value' && step.kind !== 'question' ? manualPage(fw, step.choice.setting) : null;
-    return page ? manualLink(fw.manual.id, page, `In the manual: ${fw.manual.settings[step.choice?.setting.id ?? ''] ? step.choice?.setting.name : 'about this menu'}`) : '';
-  }
-
   /** @param {Step} step @returns {(Node | null)[]} */
   function body(step) {
     if (step.kind === 'warn') return [h('ul', { class: 'warning' }, ...step.notes.map((n) => h('li', {}, ...rich(n))))];
@@ -126,7 +118,7 @@ export function showGuide({ fw, app, signal }, choices) {
       step.keys.length > 0 && step.kind !== 'enter' ? h('p', { class: 'keys' }, h('span', { class: 'hint' }, 'Keys: '), ...step.keys.flatMap((k) => [h('kbd', {}, k), ' '])) : '',
       ...body(step).filter((n) => n !== null),
       ...(plain ? [] : step.notes.map((n) => h('p', { class: 'note' }, ...rich(n)))),
-      manual(step),
+      manualButton('../manuals/', manualForStep(fw, step), step.kind === 'done' ? 'If the PC does not start' : 'Manual') ?? '',
     );
     back.disabled = at === 0;
     next.hidden = at === steps.length - 1;
