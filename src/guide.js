@@ -10,9 +10,9 @@
  *   id: string, name: string, menu: string, kind: Kind, at: Place[], options?: string[], min?: number, max?: number,
  *   list?: { image: string, boxes: Record<string, Box> }, question?: { image: string, box: Box }, risk?: string,
  *   about?: string, note?: string, after?: string, save?: boolean, needs?: Need,
- *   aliases?: string[], valueAliases?: Record<string, string[]>,
+ *   aliases?: string[], amd?: string[], intel?: string[], similar?: string[], valueAliases?: Record<string, string[]>,
  *   state?: 'hidden' | 'unsupported', where?: string
- * }} Setting state: why nobody can change it; where: its menu, only in the list of all boards
+ * }} Setting amd, intel: what boards for these processors call it; similar: only comparable, found by the search but never by a link; state: why nobody can change it; where: its menu, only in the list of all boards
  * @typedef {{
  *   id: string, vendor: string, board: string, boardCode: string, biosDate: string, enterKey: string,
  *   images: Record<string, { src: string, w: number, h: number }>, menus: Record<string, Menu>,
@@ -53,6 +53,9 @@ function decode(text) {
   }
 }
 
+/** All names that mean this setting. @param {Setting} setting */
+export const namesOf = (setting) => [setting.name, ...(setting.aliases ?? []), ...(setting.amd ?? []), ...(setting.intel ?? [])];
+
 /** The menus from the top down to the given one. @param {Firmware} fw @param {string} id @returns {string[]} */
 export function menuPath(fw, id) {
   const parent = menu(fw, id).parent;
@@ -89,7 +92,7 @@ export function search(fw, query) {
   if (!whole) return [];
   return fw.settings
     .map((setting) => {
-      const names = [setting.name, ...(setting.aliases ?? [])];
+      const names = [...namesOf(setting), ...(setting.similar ?? [])];
       const compacts = names.map(compact);
       const all = `${compacts.join(' ')} ${compact(menuText(fw, setting.menu))} ${compact(setting.about ?? '')}`;
       let score = 0;
@@ -113,7 +116,7 @@ export function suggest(fw, input) {
   const words = slug(input).split('-').filter((w) => w.length > 2);
   return fw.settings
     .map((setting) => {
-      const names = [setting.name, ...(setting.aliases ?? [])].map(compact);
+      const names = namesOf(setting).map(compact);
       const edits = Math.min(...names.map((n) => distance(wanted, n) / Math.max(wanted.length, n.length, 1)));
       const shared = words.filter((w) => names.some((n) => n.includes(w))).length / Math.max(words.length, 1);
       return { setting, score: 1 - edits + shared };
@@ -131,7 +134,7 @@ export function findSettings(fw, name) {
   const exact = fw.settings.filter((s) => compact(s.id) === wanted || compact(`${menuText(fw, s.menu)} ${s.name}`) === wanted || compact(`${menu(fw, s.menu).name} ${s.name}`) === wanted);
   if (exact.length === 1) return exact;
   const byName = fw.settings.filter((s) => compact(s.name) === wanted);
-  return byName.length ? byName : fw.settings.filter((s) => s.aliases?.some((a) => compact(a) === wanted));
+  return byName.length ? byName : fw.settings.filter((s) => namesOf(s).some((a) => compact(a) === wanted));
 }
 
 /** The exact value as the BIOS writes it, or null. @param {Setting} setting @param {string} input @returns {string | null} */

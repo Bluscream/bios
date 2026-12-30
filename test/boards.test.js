@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { catalogue, check } from '../src/boards.js';
-import { findSettings, readLink } from '../src/guide.js';
+import { findSettings, readLink, search } from '../src/guide.js';
 
 /** @typedef {import('../src/guide.js').Firmware} Firmware */
 
@@ -76,4 +76,19 @@ test('a hidden setting in a link of a board is explained', () => {
   const [problem] = readLink(msi, '#game-boost=enabled').problems;
   assert.equal(problem?.kind, 'locked');
   assert.equal(problem?.setting?.state, 'hidden');
+});
+
+test('names from AMD boards open the matching setting', () => {
+  /** @type {[string, string][]} */
+  const wanted = [['expo', 'extreme-memory-profile-xmp'], ['d.o.c.p.', 'extreme-memory-profile-xmp'], ['svm-mode', 'intel-virtualization-tech'], ['smt', 'hyper-threading'], ['ftpm', 'security-device-support'], ['iommu', 'intel-vt-d-tech'], ['sam', 're-size-bar-support'], ['core performance boost', 'intel-turbo-boost']];
+  for (const [name, id] of wanted) {
+    assert.deepEqual(findSettings(all, name).map((s) => s.id), [id], name);
+    assert.deepEqual(findSettings(msi, name).map((s) => s.id), [id], name);
+  }
+});
+
+test('names that are only similar are found by the search, but never by a link', () => {
+  assert.ok(search(msi, 'soc voltage').some((s) => s.id === 'cpu-sa-voltage'));
+  assert.equal(findSettings(msi, 'soc voltage').length, 0);
+  assert.equal(findSettings(msi, 'ppt').length, 0);
 });

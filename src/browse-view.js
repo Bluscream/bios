@@ -71,7 +71,8 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
   /** Other names of a setting, and its menu when two settings have the same name. @param {Setting} setting */
   function under(setting) {
     const twice = fw.settings.some((s) => s !== setting && s.name === setting.name);
-    const text = [setting.aliases?.length && `Also called: ${setting.aliases.join(', ')}`, twice && setting.where].filter(Boolean).join(' · ');
+    /** @param {string} label @param {string[]} [names] */ const list = (label, names) => names?.length && `${label}: ${names.join(', ')}`;
+    const text = [list('Also called', setting.aliases), list('AMD', setting.amd), list('Intel', setting.intel), list('Similar', setting.similar), twice && setting.where].filter(Boolean).join(' · ');
     return text ? h('span', { class: 'hint path' }, text) : null;
   }
 
@@ -82,7 +83,7 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
     const details = h('details', { class: 'setting', name: withPath ? 'found' : 'menu' },
       h('summary', {}, h('span', { class: 'name' }, setting.name), now && h('span', { class: 'badge on' }, now.value ?? 'Chosen'), setting.risk && h('span', { class: 'badge risk' }, 'Risky'),
         setting.state && h('span', { class: 'badge' }, 'Not changeable'),
-        all ? under(setting) : withPath && h('span', { class: 'hint path' }, menuText(fw, setting.menu))));
+        !all && withPath && h('span', { class: 'hint path' }, menuText(fw, setting.menu)), (all || withPath) && under(setting)));
     details.addEventListener('toggle', () => {
       if (!details.open || details.childElementCount > 1) return;
       details.append(h('div', { class: 'body' }, setting.about && h('p', {}, setting.about), values(setting), !all && h('p', { class: 'hint' }, COVERAGE[coverage(buildGuide(fw, [sample]))])));
@@ -98,7 +99,7 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
     return h('details', { class: 'menu', 'data-menu': id }, h('summary', {}, fw.menus[id]?.name ?? id), ...inner, ...own);
   }
 
-  const box = h('input', { class: 'input big', type: 'search', id: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: 'Fast Boot, XMP, TPM, virtualization ...', oninput: () => drawResults() });
+  const box = h('input', { class: 'input big', type: 'search', id: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: 'XMP or EXPO, TPM, VT-x or SVM ...', oninput: () => drawResults() });
   const menus = h('div', { class: 'menus' });
 
   function drawResults() {

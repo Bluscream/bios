@@ -7,7 +7,7 @@
  * @typedef {'hidden' | 'unsupported' | 'no-value' | 'unknown'} Reason
  * @typedef {{ works: Choice[], fails: { choice: Choice, reason: Reason }[] }} Check
  */
-import { findSettings, findValue, menuText, needsValue } from './guide.js';
+import { findSettings, findValue, menuText, namesOf, needsValue } from './guide.js';
 
 const ALL = 'all';
 
@@ -15,7 +15,7 @@ const ALL = 'all';
 export function counterpart(fw, setting) {
   const same = fw.settings.find((s) => s.id === setting.id);
   if (same) return same;
-  for (const name of [setting.name, ...(setting.aliases ?? [])]) {
+  for (const name of namesOf(setting)) {
     const found = findSettings(fw, name);
     if (found.length) return found.length === 1 ? found[0] : undefined;
   }
@@ -37,7 +37,8 @@ function valueOn(setting, { setting: from, value }) {
 
 /** @param {Setting} into @param {Setting} other */
 function join(into, other) {
-  const names = [other.name, ...(other.aliases ?? [])].filter((n) => n !== into.name && !into.aliases?.includes(n));
+  for (const kind of /** @type {const} */ (['amd', 'intel', 'similar'])) if (other[kind]) into[kind] = [...new Set([...(into[kind] ?? []), ...other[kind]])];
+  const names = [other.name, ...(other.aliases ?? [])].filter((n) => !namesOf(into).includes(n));
   if (names.length) into.aliases = [...(into.aliases ?? []), ...names];
   if (into.options && other.options) into.options = [...into.options, ...other.options.filter((o) => findValue(into, o) === null)];
   if (into.min !== undefined && other.min !== undefined) into.min = Math.min(into.min, other.min);
