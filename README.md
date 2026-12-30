@@ -10,6 +10,10 @@ Click-through guides that show how to reach and change a BIOS setting, screen by
 
 Add settings to the link to get a guide for exactly those: `…/bios/<firmware>/#setting=value`.
 
+The start page asks for the setting first (`…/bios/#setting=value`) and then lists the boards. Boards that cannot change it are below, with the reason.
+
+A board's `data.json` holds what it can change in `settings`. `locked` holds known settings that nobody can change there: `state` is `hidden` (in the BIOS file, not on the screen) or `unsupported`.
+
 ## Development
 
 Static files without a build step; GitHub Pages serves the `master` branch.

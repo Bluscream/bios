@@ -10,16 +10,17 @@
  *   id: string, name: string, menu: string, kind: Kind, at: Place[], options?: string[], min?: number, max?: number,
  *   list?: { image: string, boxes: Record<string, Box> }, question?: { image: string, box: Box }, risk?: string,
  *   about?: string, note?: string, after?: string, save?: boolean, needs?: Need,
- *   aliases?: string[], valueAliases?: Record<string, string[]>
- * }} Setting
+ *   aliases?: string[], valueAliases?: Record<string, string[]>,
+ *   state?: 'hidden' | 'unsupported', where?: string
+ * }} Setting state: why nobody can change it; where: its menu, only in the list of all boards
  * @typedef {{
  *   id: string, vendor: string, board: string, boardCode: string, biosDate: string, enterKey: string,
  *   images: Record<string, { src: string, w: number, h: number }>, menus: Record<string, Menu>,
- *   risks: Record<string, string>, settings: Setting[]
+ *   risks: Record<string, string>, settings: Setting[], locked?: Setting[]
  * }} Firmware
  *
  * @typedef {{ setting: Setting, value: string | null }} Choice value is null when the setting has none or none was given
- * @typedef {{ kind: 'unknown-setting' | 'unknown-value' | 'missing-value' | 'ambiguous' | 'alone', input: string, setting?: Setting, suggestions: Setting[] }} Problem
+ * @typedef {{ kind: 'unknown-setting' | 'unknown-value' | 'missing-value' | 'ambiguous' | 'alone' | 'locked', input: string, setting?: Setting, suggestions: Setting[] }} Problem
  *
  * @typedef {{ title: string, rows: { name: string, value?: string }[], target: number, popup: boolean }} Drawing
  * @typedef {{
@@ -165,7 +166,11 @@ export function readLink(fw, hash) {
     const input = cut < 0 ? '' : decode(part.slice(cut + 1)).trim();
     const found = findSettings(fw, name);
     const setting = found[0];
-    if (!setting) problems.push({ kind: 'unknown-setting', input: name, suggestions: suggest(fw, name) });
+    if (!setting) {
+      const locked = findSettings({ ...fw, settings: fw.locked ?? [] }, name)[0];
+      if (locked) problems.push({ kind: 'locked', input: name, setting: locked, suggestions: [] });
+      else problems.push({ kind: 'unknown-setting', input: name, suggestions: suggest(fw, name) });
+    }
     else if (found.length > 1) problems.push({ kind: 'ambiguous', input: name, suggestions: found });
     else {
       const value = needsValue(setting) && input ? findValue(setting, input) : null;

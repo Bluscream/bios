@@ -94,7 +94,13 @@ ul { list-style: none; }
 /* List of BIOS versions */
 .cards { display: grid; gap: 12px; }
 .card { color: inherit; text-decoration: none; gap: 2px; }
-.card:hover { background: var(--surface-2); }
+a.card:hover { background: var(--surface-2); }
+.card .go { font-weight: 700; color: var(--link); }
+.card.off { background: var(--surface-2); box-shadow: none; border: 1px dashed var(--chip-border); gap: 6px; }
+.reason { font-size: 0.9rem; }
+.boards { display: flex; flex-direction: column; gap: 14px; }
+.panel h3.divider { margin: 10px 0 0; padding-top: 14px; border-top: 1px solid var(--hairline); }
+h2:focus { outline: none; }
 
 /* Search and menus */
 .panel > .field { flex: none; }
