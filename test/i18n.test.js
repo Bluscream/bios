@@ -23,6 +23,7 @@ function texts() {
     const fw = /** @type {import('../src/guide.js').Firmware} */ (JSON.parse(read(`${b.id}/data.json`)));
     for (const s of [...fw.settings, ...(fw.locked ?? [])]) for (const text of [s.about, s.note, s.after]) if (text) found.add(text);
     for (const s of fw.settings) for (const b of Object.values(s.button ?? {})) for (const p of [b, ...(b.check ? [b.check] : [])]) for (const text of [p.text, ...p.notes]) found.add(text);
+    if (fw.bootMenu?.note) found.add(fw.bootMenu.note);
     for (const text of [...Object.values(fw.risks), ...Object.values(fw.goals ?? {}).flat()]) found.add(text);
   }
   for (const m of /** @type {{ title: string }[]} */ (JSON.parse(read('manuals/index.json')))) found.add(m.title);

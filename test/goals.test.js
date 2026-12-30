@@ -100,14 +100,17 @@ test('a board that lacks a setting says which one, and does without the optional
   assert.deepEqual(onBoard(poor, goal('gaming')).missing, []);
 });
 
-test('the step for the boot menu works with and without a picture', () => {
+test('the boot menu has a step for the key and one for the list, with and without a picture', () => {
   /** @param {Firmware} fw */
-  const step = (fw) => buildGoal(fw, goal('usbboot')).find((s) => s.kind === 'bootmenu');
-  assert.deepEqual([step(msi)?.keys, step(msi)?.image], [['F11'], msi.bootMenu?.image]);
-  assert.equal(step({ ...msi, bootMenu: { image: 'main', box: [1, 2, 30, 40] } })?.image, 'main');
-  const { bootKey, ...without } = msi;
-  assert.equal(bootKey, 'F11');
-  assert.match(step(without)?.text ?? '', /The manual of the board names the key/);
+  const steps = (fw) => buildGoal(fw, goal('usbboot')).filter((s) => s.kind === 'bootmenu' || s.kind === 'bootpick');
+  assert.deepEqual(steps(msi).map((s) => [s.kind, s.image]), [['bootmenu', undefined], ['bootpick', 'boot-menu'], ['bootmenu', undefined], ['bootpick', 'boot-menu']]);
+  assert.deepEqual(steps(msi)[0]?.keys, ['F11']);
+  assert.match(steps(msi)[1]?.notes.join(' ') ?? '', /name of your stick.*UEFI:.*No USB stick was plugged in/);
+  const { bootKey, bootMenu, ...without } = msi;
+  assert.ok(bootKey && bootMenu);
+  assert.match(steps(without)[0]?.text ?? '', /The manual of the board names the key/);
+  assert.equal(steps(without)[1]?.image, undefined);
+  assert.doesNotMatch(steps(without)[1]?.notes.join(' ') ?? '', /plugged in/);
 });
 
 test('links to goals never collide with links to settings', () => {

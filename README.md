@@ -32,7 +32,7 @@ A warning (`risk`) opens its guide with a page that must be read first. `needs` 
 
 ### Goals
 
-`src/goals.js` defines each goal once, with the short keys of its settings. A board supplies the settings; if a needed one is missing, the pages say which. Facts about one board belong into `goals` in its `data.json` (generator: `texts.json`). `bootKey` is the key for the menu of drives, and `bootMenu` (`image` and `box`) its picture, if there is one.
+`src/goals.js` defines each goal once, with the short keys of its settings. A board supplies the settings; if a needed one is missing, the pages say which. Facts about one board belong into `goals` in its `data.json` (generator: `texts.json`). `bootKey` is the key for the menu of drives, and `bootMenu` (`image`, `box`, `note`) its picture, if there is one.
 
 ### Link keys
 

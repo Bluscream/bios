@@ -234,10 +234,14 @@ export function buildGoal(fw, goal, byMenu = false) {
     else {
       const key = fw.bootKey;
       steps.push({
-        kind: 'bootmenu', keys: key ? [key] : [], ...fw.bootMenu,
+        kind: 'bootmenu', keys: key ? [key] : [], notes: [],
         text: key ? t('Plug in the stick and restart the PC. As soon as the screen goes dark, tap **{key}** again and again until a list of drives comes up.', { key })
           : t('Plug in the stick, restart the PC and open the boot menu. The manual of the board names the key.'),
-        notes: [t('Choose the line with the name of your stick. Is it there twice? Take the one that starts with **UEFI**.'), ...part.boot()],
+      });
+      const { note, ...picture } = fw.bootMenu ?? {};
+      steps.push({
+        kind: 'bootpick', keys: ['↑↓', 'Enter'], ...picture, text: t('Choose your USB stick in the list and press Enter.'),
+        notes: [t('Look for the name of your stick. The line usually starts with **UEFI:**. Is the stick there twice? Take the line with **UEFI**.'), ...(note ? [t(note)] : []), ...part.boot()],
       });
     }
   }

@@ -17,9 +17,9 @@
  * @typedef {{
  *   id: string, vendor: string, board: string, boardCode: string, biosDate: string, enterKey: string,
  *   images: Record<string, { src: string, w: number, h: number }>, menus: Record<string, Menu>,
- *   bootKey?: string, bootMenu?: { image: string, box: Box }, goals?: Record<string, string[]>,
+ *   bootKey?: string, bootMenu?: { image: string, box: Box, row?: number, note?: string }, goals?: Record<string, string[]>,
  *   risks: Record<string, string>, settings: Setting[], locked?: Setting[], manual?: Record<string, Ref[]>
- * }} Firmware bootKey: opens the menu of drives, bootMenu: its picture; goals: facts about this board for a goal of goals.js; manual: places in the manuals, from manual.json
+ * }} Firmware bootKey: opens the menu of drives, bootMenu: its picture, with a note about it; goals: facts about this board for a goal of goals.js; manual: places in the manuals, from manual.json
  * @typedef {import('./manual-view.js').Ref} Ref
  *
  * @typedef {{ setting: Setting, value: string | null, note?: string }} Choice value is null when the setting has none, or when the reader decides in the BIOS; note: said at its first step
@@ -27,7 +27,7 @@
  *
  * @typedef {{ title: string, rows: { name: string, value?: string }[], target: number, popup: boolean }} Drawing
  * @typedef {{
- *   kind: 'goal' | 'warn' | 'enter' | 'look' | 'bootmenu' | 'mode' | 'open' | 'back' | 'check' | 'press' | 'pick' | 'value' | 'type' | 'switch' | 'question' | 'save' | 'done',
+ *   kind: 'goal' | 'warn' | 'enter' | 'look' | 'bootmenu' | 'bootpick' | 'mode' | 'open' | 'back' | 'check' | 'press' | 'pick' | 'value' | 'type' | 'switch' | 'question' | 'save' | 'done',
  *   text: string, notes: string[], keys: string[], image?: string, box?: Box, row?: number, target?: string, drawing?: Drawing, choice?: Choice, menu?: string, otherWay?: 'menu' | 'button', link?: { href: string, text: string }
  * }} Step otherWay: the same setting can also be changed there, see buildGuide
  */

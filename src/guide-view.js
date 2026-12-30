@@ -114,7 +114,8 @@ export function showGuide({ fw, app, signal }, { link, names, build }, resume) {
   function body(step) {
     if (step.kind === 'warn') return [h('ul', { class: 'warning' }, ...step.notes.map((n) => h('li', {}, ...rich(n))))];
     if (step.kind === 'goal' || step.kind === 'look') return step.notes.map((n) => h('p', {}, ...rich(n)));
-    if (step.kind === 'bootmenu' && !step.image) return step.keys.map((k) => h('div', { class: 'big-key', 'aria-hidden': 'true' }, h('kbd', {}, k)));
+    if (step.kind === 'bootpick' && !step.image) return []; // its notes say all
+    if (step.kind === 'bootmenu') return step.keys.map((k) => h('div', { class: 'big-key', 'aria-hidden': 'true' }, h('kbd', {}, k)));
     if (step.kind === 'enter') return [h('div', { class: 'big-key', 'aria-hidden': 'true' }, h('kbd', {}, fw.enterKey === 'Delete' ? t('Del') : fw.enterKey))];
     if (step.kind === 'done') return [...step.notes.map((n) => h('p', {}, ...rich(n))), h('p', {}, h('a', { class: 'btn btn-ghost', href: '#' }, t('Change another setting')))];
     return [picture(step) ?? (step.drawing ? drawn(step.drawing, () => go(at + 1)) : h('p', { class: 'panel notice' }, t('We have no picture of this question.')))];
