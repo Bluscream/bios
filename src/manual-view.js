@@ -47,9 +47,11 @@ export function openManual(base, refs, pages = Infinity) {
     next.disabled = page >= pages;
     const mark = own && ref.top !== undefined && ref.bottom !== undefined ? h('div', { class: 'manual-mark', style: `top:${ref.top * 100}%;height:${(ref.bottom - ref.top) * 100}%` }) : null;
     const image = h('img', { src: `${file}/${String(page).padStart(3, '0')}.webp`, alt: t('Page {page} of the manual. The PDF has the same page as text.', { page }) });
+    const shown = page;
     image.addEventListener('error', () => {
-      if (page > ref.page) { // behind the last page, which a guide does not know: stay on the one before
-        pages = page - 1;
+      if (shown !== page) return; // the answer for a page the reader has already left, on a slow line
+      if (shown > ref.page) { // behind the last page, which a guide does not know: stay on the one before
+        pages = shown - 1;
         turn(0);
       } else frame.replaceChildren(h('p', { class: 'hint' }, t('This page could not be loaded. The PDF has it too.')));
     });
