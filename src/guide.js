@@ -151,7 +151,10 @@ export function findValue(setting, input) {
   const exact = options.find((o) => compact(o) === wanted) ?? options.find((o) => setting.valueAliases?.[o]?.some((a) => compact(a) === wanted));
   if (exact) return exact;
   const group = [ON, OFF].find((g) => g.includes(wanted));
-  if (group) return options.find((o) => (group === ON ? ['on', 'enabled'] : ['off', 'disabled']).includes(compact(o))) ?? null;
+  if (group) {
+    const same = group === ON ? ['on', 'enabled'] : ['off', 'disabled'];
+    return options.find((o) => [o, ...(setting.valueAliases?.[o] ?? [])].some((n) => same.includes(compact(n)))) ?? null;
+  }
   const starting = wanted ? options.filter((o) => compact(o).startsWith(wanted)) : [];
   return starting.length === 1 ? starting[0] ?? null : null;
 }
