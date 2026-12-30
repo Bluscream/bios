@@ -54,9 +54,10 @@ function boardList(firmwares, choices) {
 wireHeader();
 const app = byId('app');
 try {
+  const manualList = getJson('manuals/index.json').catch(() => []); // asked for now, so it loads next to the boards and not after them
   const entries = /** @type {{ id: string }[]} */ (await getJson('firmwares.json'));
   const firmwares = /** @type {Firmware[]} */ (await Promise.all(entries.map((e) => getJson(`${encodeURIComponent(e.id)}/data.json`))));
-  for (const m of /** @type {{ id: string, firmwares: string[] }[]} */ (await getJson('manuals/index.json').catch(() => []))) for (const id of m.firmwares) if (!manuals.has(id)) manuals.set(id, m.id);
+  for (const m of /** @type {{ id: string, firmwares: string[] }[]} */ (await manualList)) for (const id of m.firmwares) if (!manuals.has(id)) manuals.set(id, m.id);
   const fw = catalogue(firmwares);
   const list = h('div', { class: 'boards' });
   const boards = h('section', { class: 'panel', id: 'boards' }, h('h2', { tabindex: '-1' }, t('Which board and BIOS do you have?')), list);
