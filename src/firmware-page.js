@@ -29,14 +29,20 @@ function about(fw) {
       h('p', {}, t('Do you use BitLocker? Have the recovery key ready, Windows may ask for it.'))));
 }
 
-/** @param {Firmware} fw */
-function show(fw) {
+/** @param {Firmware} fw @param {boolean} resume go on at the step from before */
+function show(fw, resume) {
   running?.abort(); // removes the key listener of the page before
   running = new AbortController();
   const { choices, problems } = readLink(fw, location.hash);
   const view = { fw, app, signal: running.signal };
-  if (choices.length && !problems.length) showGuide(view, choices);
+  if (choices.length && !problems.length) showGuide(view, choices, resume);
   else showBrowse(view, choices, problems);
+}
+
+/** True after a reload or a step back to this page, false when a link was opened. Browsers that cannot tell count as a reload. */
+function cameBack() {
+  const [entry] = /** @type {PerformanceNavigationTiming[]} */ (performance.getEntriesByType('navigation'));
+  return entry?.type !== 'navigate';
 }
 
 try {
@@ -45,10 +51,10 @@ try {
   byId('board').textContent = `${fw.board} (${fw.boardCode}), BIOS ${fw.id}`;
   app.after(about(fw));
   addEventListener('hashchange', () => {
-    show(fw);
+    show(fw, false);
     scrollTo(0, 0);
   });
-  show(fw);
+  show(fw, cameBack());
 } catch (error) {
   app.replaceChildren(h('p', { class: 'panel error' }, `${t('The guide could not be loaded. Reload the page to try again.')} (${String(error)})`));
 }

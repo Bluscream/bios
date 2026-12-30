@@ -4,7 +4,7 @@
  * @typedef {[number, number, number, number]} Box x, y, width and height in pixels of the picture
  * @typedef {{ image: string, box: Box, scrolled: boolean }} Place
  * @typedef {{ name: string, parent: string | null, images: string[], at?: Place[], back: Box }} Menu
- * @typedef {{ id: string, value: string, why: 'grey' | 'hidden' }} Need
+ * @typedef {{ id: string, value: string, why: 'grey' | 'hidden' | 'fixed' }} Need fixed: grey or missing, the BIOS only says "not available"
  * @typedef {'choice' | 'number' | 'voltage' | 'switch' | 'direct' | 'pick' | 'action'} Kind
  * @typedef {{
  *   id: string, name: string, menu: string, kind: Kind, at: Place[], options?: string[], min?: number, max?: number,
@@ -34,6 +34,9 @@ import { t } from './i18n.js';
 
 const ON = ['on', 'enable', 'yes', 'true'];
 const OFF = ['off', 'disable', 'no', 'false'];
+/** Limits for a link. Far more than anyone chooses by hand, and they keep a made-up link from freezing the page. */
+const MAX_PARTS = 40;
+const MAX_LENGTH = 160;
 
 /** Readable form for links: "Re-Size BAR Support" -> "re-size-bar-support". @param {string} text */
 export function slug(text) {
@@ -58,6 +61,9 @@ function decode(text) {
     throw error;
   }
 }
+
+/** A key as keyboards of the reader's language print it; other keys have the same name everywhere. @param {string} key */
+export const keyName = (key) => (key === 'Delete' ? t('Delete') : key);
 
 /** All names that mean this setting. @param {Setting} setting */
 export const namesOf = (setting) => [setting.name, ...(setting.aliases ?? []), ...(setting.amd ?? []), ...(setting.intel ?? [])];
@@ -172,10 +178,10 @@ export const needsValue = (setting) => setting.kind !== 'action' && setting.kind
 export function readLink(fw, hash) {
   /** @type {Choice[]} */ const choices = [];
   /** @type {Problem[]} */ const problems = [];
-  for (const part of hash.replace(/^#/, '').split('&').filter((p) => p.trim())) {
+  for (const part of hash.replace(/^#/, '').split('&').filter((p) => p.trim()).slice(0, MAX_PARTS)) {
     const cut = part.indexOf('=');
-    const name = decode(cut < 0 ? part : part.slice(0, cut)).trim();
-    const input = cut < 0 ? '' : decode(part.slice(cut + 1)).trim();
+    const name = decode(cut < 0 ? part : part.slice(0, cut)).trim().slice(0, MAX_LENGTH);
+    const input = cut < 0 ? '' : decode(part.slice(cut + 1)).trim().slice(0, MAX_LENGTH);
     const found = findSettings(fw, name);
     const setting = found[0];
     if (!setting) {
@@ -280,7 +286,7 @@ function walk(fw, from, to) {
     steps.push({
       kind: 'back', text,
       notes: shared ? [] : [t('Stop at the main page. One more Esc there asks "Quit without saving?" with **Yes** already chosen, which drops your changes.')],
-      keys: Array.from({ length: up }, () => 'Esc'), target: goal,
+      keys: Array.from({ length: up }, () => 'Esc'), target: t('Back'), // names the marked spot, which is the arrow and not the goal
       ...(image ? { image, box: now.back } : { drawing: { title: menuText(fw, from), rows: [{ name: '← Back (Esc)' }], target: 0, popup: false } }),
     });
   }
@@ -321,7 +327,10 @@ function change(fw, choice, all) {
   if (place?.scrolled) notes.push(t('The list is long. Scroll down until you see this line.'));
   if (need && !all.some((c) => c.setting.id === need.id && c.value === need.value)) {
     const other = fw.settings.find((s) => s.id === need.id)?.name ?? need.id;
-    notes.push(need.why === 'grey' ? t('This line is grey unless **{other}** is set to **{value}**.', { other, value: need.value }) : t('This line is missing unless **{other}** is set to **{value}**.', { other, value: need.value }));
+    const values = { other, value: need.value };
+    notes.push(need.why === 'grey' ? t('This line is grey unless **{other}** is set to **{value}**.', values)
+      : need.why === 'hidden' ? t('This line is missing unless **{other}** is set to **{value}**.', values)
+        : t('You can only change this line while **{other}** is set to **{value}**.', values));
   }
   if (!place) notes.push(t('Your BIOS may not show this line. It is in the BIOS file, but we have no picture of it.'));
   if (menuPath(fw, setting.menu)[0] === 'overclocking' && setting.id !== 'oc-explore-mode') notes.push(t('Line missing? Set **OC Explore Mode** at the top of the OC page to **Expert**.'));
@@ -344,8 +353,11 @@ function change(fw, choice, all) {
   if (value !== null) {
     steps.push({ kind: 'value', text: t('Choose **{value}**.', { value }), notes: list ? [] : [t('Your list can have another order, or more or fewer lines.')], keys: ['↑↓', 'Enter'], target: value, choice, ...(list ?? { drawing: drawList(setting, value) }) });
   } else {
-    const after = t(setting.after ?? 'The BIOS asks before it does anything. Read the question, then choose **Yes** to go on or **No** to stop.');
-    steps.push({ kind: 'question', text: after, notes: [], keys: ['←→', 'Enter'], target: setting.question ? 'Yes' : t('the next step'), choice, ...(setting.question ?? {}) });
+    const list = setting.kind === 'pick';
+    const text = setting.after ? t(setting.after) : list ? t('Choose the entry you want from the list.')
+      : t('Read what the BIOS shows now. If it asks a question, choose **Yes** to go on or **No** to stop.'); // no picture, so no promise that it asks
+    const keys = list ? ['↑↓', 'Enter'] : setting.question || !setting.after ? ['←→', 'Enter'] : []; // a text of its own says what to press
+    steps.push({ kind: 'question', text, notes: [], keys, target: setting.question ? 'Yes' : t('the next step'), choice, ...(setting.question ?? {}) });
   }
   return steps;
 }
@@ -357,7 +369,7 @@ export function buildGuide(fw, choices) {
   const risks = [...new Set(sorted.flatMap((c) => c.setting.risk ?? []))].map((r) => t(fw.risks[r] ?? r));
   if (risks.length) steps.push({ kind: 'warn', text: t('Read this before you start.'), notes: risks, keys: [] });
   steps.push({
-    kind: 'enter', text: t('Restart the PC. As soon as the screen goes dark, tap **{key}** again and again until the BIOS opens.', { key: fw.enterKey }),
+    kind: 'enter', text: t('Restart the PC. As soon as the screen goes dark, tap **{key}** again and again until the BIOS opens.', { key: keyName(fw.enterKey) }),
     notes: [t('Windows came up instead? Restart (not "Shut down") and start tapping earlier.')], keys: [fw.enterKey],
   });
   /** @type {(ez: boolean) => Step} */
@@ -373,7 +385,8 @@ export function buildGuide(fw, choices) {
     steps.push(...walk(fw, open === 'ez-mode' ? null : open, to), ...change(fw, choice, sorted));
     open = to;
   }
-  if (sorted.some((c) => c.setting.kind !== 'action' || c.setting.save)) {
+  const saves = sorted.some((c) => c.setting.kind !== 'action' || c.setting.save);
+  if (saves) {
     const list = sorted.map((c) => `**${c.setting.name}**${c.value === null ? '' : `: ${c.value}`}`);
     const own = sorted.every((c) => c.setting.kind !== 'action');
     steps.push({
@@ -382,7 +395,11 @@ export function buildGuide(fw, choices) {
       keys: ['F10', 'Enter'], target: 'Yes', image: 'save-question', box: [390, 485, 139, 32],
     });
   }
-  steps.push({ kind: 'done', text: t('Done.'), notes: [], keys: [] });
+  steps.push({
+    kind: 'done', text: t('Done.'), keys: [],
+    notes: saves ? [t('The PC restarts with the new settings. Windows or Linux should start as usual.'), t('It does not start any more? See "If the PC does not start any more" below.')]
+      : [t('Nothing has to be saved with **F10** for this.'), t('To leave the BIOS without changing anything else, press **Esc** until it asks "Quit without saving?", then choose **Yes**.')],
+  });
   return steps;
 }
 

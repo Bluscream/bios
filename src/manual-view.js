@@ -13,6 +13,11 @@ export const preferred = (refs) => refs.find((r) => r.lang === language) ?? refs
 export function openManual(base, refs, pages = Infinity) {
   const start = preferred(refs);
   if (!start) return;
+  if (typeof HTMLDialogElement === 'undefined' || !('showModal' in HTMLDialogElement.prototype)) { // browsers from before 2022: the PDF instead
+    window.open(`${base}${encodeURIComponent(start.manual)}.pdf#page=${start.page}`, '_blank', 'noopener');
+    return;
+  }
+  const known = pages;
   let ref = start;
   let { page } = ref;
   const title = h('h2', {});
@@ -42,10 +47,15 @@ export function openManual(base, refs, pages = Infinity) {
     next.disabled = page >= pages;
     const mark = own && ref.top !== undefined && ref.bottom !== undefined ? h('div', { class: 'manual-mark', style: `top:${ref.top * 100}%;height:${(ref.bottom - ref.top) * 100}%` }) : null;
     const image = h('img', { src: `${file}/${String(page).padStart(3, '0')}.webp`, alt: t('Page {page} of the manual. The PDF has the same page as text.', { page }) });
-    image.addEventListener('error', () => { page = ref.page; frame.replaceChildren(h('p', { class: 'hint' }, t('There is no such page.'))); });
+    image.addEventListener('error', () => {
+      if (page > ref.page) { // behind the last page, which a guide does not know: stay on the one before
+        pages = page - 1;
+        turn(0);
+      } else frame.replaceChildren(h('p', { class: 'hint' }, t('This page could not be loaded. The PDF has it too.')));
+    });
     image.addEventListener('load', () => mark?.scrollIntoView({ block: 'center' }));
     frame.replaceChildren(h('div', { class: 'manual-sheet' }, image, mark)); // the sheet is as high as the picture, the frame only as high as the window
-    languages?.replaceChildren(...refs.map((r) => h('button', { class: `chip${r === ref ? ' on' : ''}`, type: 'button', 'aria-pressed': String(r === ref), onclick: () => { ref = r; ({ page } = r); draw(); } }, LANGUAGES[r.lang] ?? r.lang)));
+    languages?.replaceChildren(...refs.map((r) => h('button', { class: `chip${r === ref ? ' on' : ''}`, type: 'button', 'aria-pressed': String(r === ref), onclick: () => { ref = r; ({ page } = r); pages = known; draw(); } }, LANGUAGES[r.lang] ?? r.lang)));
   }
 
   dialog.addEventListener('keydown', (event) => {

@@ -68,3 +68,14 @@ test('the search also finds translated descriptions, and a missing text stays En
   assert.ok(search(fw, 'видеопамяти').some((s) => s.id === 're-size-bar-support'));
   assert.equal(t('Not translated {n}', { n: 3 }), 'Not translated 3');
 });
+
+test('the key that opens the BIOS is named as the keyboards of the language print it', () => {
+  const fw = JSON.parse(read(`${boards[0]?.id}/data.json`));
+  /** @param {import('../src/guide.js').Firmware} board */
+  const enter = (board) => buildGuide(board, readLink(board, '#fast-boot=off').choices).find((s) => s.kind === 'enter')?.text ?? '';
+  assert.match(enter(fw), /\*\*Delete\*\*/);
+  setLanguage('de', words('de'));
+  assert.match(enter(fw), /\*\*Entf\*\*/);
+  assert.match(enter({ ...fw, enterKey: 'F2' }), /\*\*F2\*\*/);
+  assert.doesNotMatch(enter({ ...fw, enterKey: 'F2' }), /Entf/); // the name of one key must not be fixed in a text for all boards
+});

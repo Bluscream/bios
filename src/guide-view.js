@@ -14,7 +14,7 @@ import { manualButton } from './manual-view.js';
 const PHONE = matchMedia('(max-width: 700px)');
 const ARROW = 'M2 14h34V3l22 19-22 19V30H2z';
 
-/** The step survives a reload, which phones do on their own when the page was in the background. */
+/** The step survives a reload, which phones do on their own when the page was in the background. A link that is opened starts at the first step. */
 const memory = {
   /** @param {string} key */
   read(key) {
@@ -44,13 +44,14 @@ function drawn(drawing, next) {
         : h('div', { class: 'fake-row' }, row.name)))));
 }
 
-/** @param {View} view @param {Choice[]} choices */
-export function showGuide({ fw, app, signal }, choices) {
+/** @param {View} view @param {Choice[]} choices @param {boolean} resume go on at the step from before a reload; a guide that was just chosen starts at its first step, where the warnings are */
+export function showGuide({ fw, app, signal }, choices, resume) {
   const steps = buildGuide(fw, choices);
   const link = writeLink(choices);
   const key = `bios-guide:${fw.id}:${link}`;
   const names = choices.map((c) => c.setting.name + (c.value === null ? '' : `: ${c.value}`));
   document.title = `${names.join(', ')} · ${t('BIOS guide')}`;
+  if (!resume) memory.write(key, 0);
   let at = Math.min(memory.read(key), steps.length - 1);
   let whole = !PHONE.matches;
 
@@ -102,28 +103,26 @@ export function showGuide({ fw, app, signal }, choices) {
   function body(step) {
     if (step.kind === 'warn') return [h('ul', { class: 'warning' }, ...step.notes.map((n) => h('li', {}, ...rich(n))))];
     if (step.kind === 'enter') return [h('div', { class: 'big-key', 'aria-hidden': 'true' }, h('kbd', {}, fw.enterKey === 'Delete' ? t('Del') : fw.enterKey))];
-    if (step.kind === 'done') {
-      return [h('p', {}, t('The PC restarts with the new settings. Windows or Linux should start as usual.')), h('p', {}, t('It does not start any more? See "If the PC does not start any more" below.')),
-        h('p', {}, h('a', { class: 'btn btn-ghost', href: '#' }, t('Change another setting')))];
-    }
+    if (step.kind === 'done') return [...step.notes.map((n) => h('p', {}, ...rich(n))), h('p', {}, h('a', { class: 'btn btn-ghost', href: '#' }, t('Change another setting')))];
     return [picture(step) ?? (step.drawing ? drawn(step.drawing, () => go(at + 1)) : h('p', { class: 'panel notice' }, t('We have no picture of this question.')))];
   }
 
   function draw() {
     const step = steps[at];
     if (!step) return;
-    const plain = step.kind === 'warn';
+    const warning = step.kind === 'warn';
+    const ownNotes = warning || step.kind === 'done'; // body() shows their notes in its own way
     stage.className = `stage ${step.kind}`;
     stage.replaceChildren(
       h('h1', { tabindex: '-1' }, ...rich(step.text)),
       step.keys.length > 0 && step.kind !== 'enter' ? h('p', { class: 'keys' }, h('span', { class: 'hint' }, `${t('Keys')}: `), ...step.keys.flatMap((k) => [h('kbd', {}, k), ' '])) : '',
       ...body(step).filter((n) => n !== null),
-      ...(plain ? [] : step.notes.map((n) => h('p', { class: 'note' }, ...rich(n)))),
+      ...(ownNotes ? [] : step.notes.map((n) => h('p', { class: 'note' }, ...rich(n)))),
       manualButton('../manuals/', manualForStep(fw, step), step.kind === 'done' ? t('If the PC does not start') : t('Manual')) ?? '',
     );
     back.disabled = at === 0;
     next.hidden = at === steps.length - 1;
-    next.textContent = plain ? t('I understand, start') : t('Next');
+    next.textContent = warning ? t('I understand, start') : t('Next');
     count.textContent = t('Step {n} of {total}', { n: at + 1, total: steps.length });
     bar.value = at + 1;
     const coming = steps[at + 1]?.image;
@@ -132,7 +131,7 @@ export function showGuide({ fw, app, signal }, choices) {
   }
 
   document.addEventListener('keydown', (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.target instanceof HTMLInputElement)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.target instanceof Element && event.target.closest('input, select, textarea'))) return; // these use the arrow keys themselves
     if (event.key === 'ArrowRight') go(at + 1);
     else if (event.key === 'ArrowLeft') go(at - 1);
     else return;

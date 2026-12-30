@@ -164,6 +164,63 @@ test('actions are not mixed with other settings', () => {
   assert.equal(problems[0]?.kind, 'alone');
 });
 
+test('a guide that saves nothing does not promise a restart', () => {
+  for (const hash of ['#nvme-ssd-self-test', '#secure-erase', '#save-overclocking-profile-1', '#oc-profile-save-to-usb']) {
+    const steps = guide(hash);
+    assert.equal(steps.some((s) => s.kind === 'save'), false, hash);
+    assert.doesNotMatch(steps.at(-1)?.notes.join(' ') ?? '', /restarts/, hash);
+    assert.match(steps.at(-1)?.notes.join(' ') ?? '', /Quit without saving/, hash);
+  }
+  assert.match(guide('#fast-boot=off').at(-1)?.notes.join(' ') ?? '', /restarts with the new settings/);
+  assert.match(guide('#restore-defaults').at(-1)?.notes.join(' ') ?? '', /restarts with the new settings/);
+});
+
+test('a question step only names keys and answers that fit', () => {
+  /** @param {string} hash */
+  const question = (hash) => guide(hash).find((s) => s.kind === 'question');
+  assert.deepEqual(question('#secure-erase')?.keys, ['←→', 'Enter']); // a Yes/No question with a picture
+  assert.deepEqual(question('#administrator-password')?.keys, []); // typing, as its own text says
+  assert.deepEqual(question('#hdd-order.boot-option-2')?.keys, ['↑↓', 'Enter']);
+  assert.match(question('#hdd-order.boot-option-2')?.text ?? '', /from the list/);
+  assert.match(question('#keys.delete-all-secure-boot-variables')?.text ?? '', /^Read what the BIOS shows/); // no picture: no promise that it asks first
+});
+
+test('warnings and notes from the manual and the BIOS help are in the guide', () => {
+  assert.match(guide('#msi-fast-boot=enabled')[0]?.notes.join(' ') ?? '', /GO2BIOS/);
+  assert.match(guide('#administrator-password')[0]?.notes.join(' ') ?? '', /clearing the CMOS/);
+  /** @param {string} hash */
+  const notes = (hash) => guide(hash).flatMap((s) => s.notes).join(' ');
+  assert.match(notes('#fast-boot=off'), /only change this line while \*\*MSI Fast Boot\*\* is set to \*\*Disabled\*\*/);
+  assert.doesNotMatch(notes('#msi-fast-boot=off&fast-boot=off'), /only change this line/);
+  assert.match(notes('#cpu-ratio=40'), /missing unless \*\*CPU Ratio Apply Mode\*\* is set to \*\*All Core\*\*/);
+  assert.match(notes('#secure-boot-mode=standard'), /missing unless \*\*Secure Boot\*\* is set to \*\*Enabled\*\*/);
+  assert.match(notes('#cpu-fan1-fan-type=dc'), /fan still turns/);
+  assert.match(notes('#xmp=on'), /without XMP/);
+});
+
+test('a voltage offset above what the BIOS file allows is refused', () => {
+  assert.equal(readLink(fw, '#cpu-core-voltage-offset=5').problems[0]?.kind, 'unknown-value');
+  assert.equal(readLink(fw, '#cpu-core-voltage-offset=50').problems[0]?.kind, 'unknown-value');
+  assert.equal(readLink(fw, '#cpu-core-voltage-offset=0.05').choices[0]?.value, '0.05');
+});
+
+test('a made-up link stays small and fast', () => {
+  const started = Date.now();
+  const many = readLink(fw, `#${Array.from({ length: 3000 }, (_, n) => `a${n}=1`).join('&')}`);
+  assert.ok(many.problems.length <= 40);
+  const long = readLink(fw, `#${'x'.repeat(100_000)}=${'y'.repeat(100_000)}&fast-boot=${'z'.repeat(100_000)}`);
+  assert.ok(long.problems.every((p) => p.input.length <= 160));
+  assert.equal(long.problems.length, 2);
+  assert.ok(Date.now() - started < 5000, 'reading the links took too long');
+  for (const hash of ['#__proto__=1', '#constructor=valueOf', '#toString', '#%E0%A4%A=1', '#=&=&&']) assert.equal(readLink(fw, hash).choices.length, 0, hash);
+});
+
+test('the marked spot of a step back is named as the way back, not as its goal', () => {
+  const back = guide('#fast-boot=off&secure-boot=on').find((s) => s.kind === 'back');
+  assert.equal(back?.target, 'Back');
+  assert.match(back?.text ?? '', /\*\*Settings\*\*/);
+});
+
 test('search finds common names', () => {
   /** @type {[string, string][]} */
   const wanted = [['xmp', 'extreme-memory-profile-xmp'], ['vt-x', 'intel-virtualization-tech'], ['resizable bar', 're-size-bar-support'], ['tpm', 'security-device-support'], ['wake on lan', 'resume-by-pci-e-device'], ['fast boot', 'fast-boot']];
