@@ -274,5 +274,18 @@
  "This puts every setting back, also the ones you want to keep, such as memory profile, boot order and fan curves. Take photos of them first.": "Das setzt jede Einstellung zurück, auch die, die du behalten willst, etwa Speicherprofil, Startreihenfolge und Lüfterkurven. Fotografiere sie vorher.",
  "With this protection changed, the processor or the board can get too hot.": "Mit einem geänderten Schutz können der Prozessor oder das Board zu heiß werden.",
  "User guide": "Benutzerhandbuch",
- "User guide in four languages": "Benutzerhandbuch in vier Sprachen"
+ "User guide in four languages": "Benutzerhandbuch in vier Sprachen",
+ "TPM Clear deletes all keys in the TPM for good. BitLocker drives then stay locked until you type their recovery key, and without that key everything on them is lost. Windows Hello (PIN, fingerprint, face) has to be set up again, so know the password of your account. Save the recovery keys outside of this PC first.": "TPM Clear löscht alle Schlüssel im TPM für immer. BitLocker-Laufwerke bleiben danach gesperrt, bis du ihren Wiederherstellungsschlüssel eingibst. Ohne ihn ist alles darauf verloren. Windows Hello (PIN, Fingerabdruck, Gesicht) musst du neu einrichten, du brauchst also das Passwort deines Kontos. Speichere die Wiederherstellungsschlüssel vorher außerhalb dieses PCs.",
+ "Leave it at **None** unless you really want to empty the TPM. With **TPM Clear** the PC restarts one more time on its own.": "Lass es auf **None**, außer du willst das TPM wirklich leeren. Bei **TPM Clear** startet der PC von selbst noch einmal neu.",
+ "The TPM you switch away from is turned off, and everything saved in it is lost.": "Das TPM, von dem du wegwechselst, wird ausgeschaltet, und alles darin Gespeicherte geht verloren.",
+ "One of the three areas in which the TPM manages its keys.": "Einer der drei Bereiche, in denen das TPM seine Schlüssel verwaltet.",
+ "For SSDs that encrypt themselves. **Enabled** lets a program sign in as the owner of the drive.": "Für SSDs, die sich selbst verschlüsseln. Mit **Enabled** kann sich ein Programm als Besitzer des Laufwerks anmelden.",
+ "Shows a warning at the start after the case was opened. The case needs a switch for it, connected to JCI1 on the board.": "Zeigt beim Start eine Warnung, nachdem das Gehäuse geöffnet wurde. Das Gehäuse braucht dafür einen Schalter, der am Board an JCI1 angeschlossen ist.",
+ "**Reset** clears the warning after the case was opened.": "**Reset** löscht die Warnung, nachdem das Gehäuse geöffnet wurde.",
+ "Saves power on the connection to the graphics card while it has nothing to do.": "Spart Strom auf der Verbindung zur Grafikkarte, solange sie nichts zu tun hat.",
+ "How many clock cycles the memory gets for a command. 1N is faster, 2N is easier for the memory.": "Wie viele Takte der Arbeitsspeicher für einen Befehl bekommt. 1N ist schneller, 2N ist für den Speicher einfacher.",
+ "Aims for the best memory compatibility while the PC starts.": "Sorgt beim Start für möglichst gute Verträglichkeit mit dem Arbeitsspeicher.",
+ "The voltage used while the BIOS tunes the memory at the start. More can help with overclocking, but can also make the PC unstable.": "Die Spannung, während das BIOS beim Start den Arbeitsspeicher abstimmt. Mehr kann beim Übertakten helfen, den PC aber auch instabil machen.",
+ "Lets the memory save power while it is not used.": "Lässt den Arbeitsspeicher Strom sparen, solange er nicht gebraucht wird.",
+ "This picture shows the list of **{name}**. The list of your setting has the same values at the same place.": "Dieses Bild zeigt die Liste von **{name}**. Die Liste deiner Einstellung hat dieselben Werte an derselben Stelle."
 }

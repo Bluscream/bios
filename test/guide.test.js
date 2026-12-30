@@ -186,8 +186,8 @@ test('a link without a value shows the way and what can be chosen', () => {
   assert.deepEqual(listed.box, [508, 381, 266, 38]);
   assert.deepEqual(listed.notes, ['Possible values: Disabled, Enabled.']);
 
-  const drawn = step('#memory-try-it', 'value'); // no picture of the list: all options as a drawing
-  assert.equal(drawn.drawing?.rows.length, 37);
+  const drawn = step('#cpu-lite-load', 'value'); // no picture of the list: all options as a drawing
+  assert.equal(drawn.drawing?.rows.length, 24);
   assert.equal(drawn.drawing?.target, -1);
 
   assert.deepEqual(guide('#xmp').map((s) => s.kind), guide('#xmp=on').map((s) => s.kind)); // the same way
@@ -253,6 +253,32 @@ test('warnings and notes from the manual and the BIOS help are in the guide', ()
   assert.match(notes('#secure-boot-mode=standard'), /missing unless \*\*Secure Boot\*\* is set to \*\*Enabled\*\*/);
   assert.match(notes('#cpu-fan1-fan-type=dc'), /fan still turns/);
   assert.match(notes('#xmp=on'), /without XMP/);
+});
+
+test('a list that looks the same as another one uses its picture and says so', () => {
+  /** @param {string} hash */
+  const value = (hash) => guide(hash).find((s) => s.kind === 'value');
+  const [own, other] = [value('#pci-express-root-port-24-aspm=l1'), value('#pci-express-root-port-3-aspm=l1')];
+  assert.equal(other?.image, 'root-port-list');
+  assert.deepEqual(other?.box, own?.box);
+  assert.deepEqual(own?.notes, []);
+  assert.match(other?.notes.join(' ') ?? '', /shows the list of \*\*PCI Express Root Port 24 ASPM\*\*/);
+});
+
+test('an option below the visible part of a long list is drawn, the others are on the picture', () => {
+  /** @param {string} hash */
+  const value = (hash) => guide(hash).find((s) => s.kind === 'value');
+  assert.equal(value('#dq-odt-vref=-11')?.image, 'odt-vref-list');
+  assert.equal(value('#dq-odt-vref=-12')?.image, undefined);
+  assert.equal(value('#dq-odt-vref=-12')?.drawing?.rows.at(value('#dq-odt-vref=-12')?.drawing?.target ?? -1)?.name, '-12');
+});
+
+test('clearing the TPM has its own warning, and settings that are not on the screen are not offered', () => {
+  const steps = guide('#pending-operation=tpm-clear');
+  assert.match(steps[0]?.notes.join(' ') ?? '', /BitLocker.*recovery key.*Windows Hello/);
+  assert.deepEqual(steps.map((s) => s.target ?? s.kind), ['warn', 'enter', 'F7', 'Settings', 'Security', 'Trusted Computing', 'Pending operation', 'TPM Clear', 'Yes', 'done']);
+  assert.equal(coverage(steps), 'full');
+  for (const id of ['device-select', 'hashpolicy', 'dq-dfe-training', 'disable-odt-static']) assert.equal(findSettings(fw, id).length, 0, id);
 });
 
 test('a voltage offset above what the BIOS file allows is refused', () => {

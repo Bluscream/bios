@@ -274,5 +274,18 @@
  "This puts every setting back, also the ones you want to keep, such as memory profile, boot order and fan curves. Take photos of them first.": "Ceci réinitialise tous les réglages, même ceux que vous voulez garder, comme le profil de mémoire, l’ordre de démarrage et les courbes des ventilateurs. Photographiez-les d’abord.",
  "With this protection changed, the processor or the board can get too hot.": "Avec cette protection modifiée, le processeur ou la carte mère peut trop chauffer.",
  "User guide": "Guide de l’utilisateur",
- "User guide in four languages": "Guide de l’utilisateur en quatre langues"
+ "User guide in four languages": "Guide de l’utilisateur en quatre langues",
+ "TPM Clear deletes all keys in the TPM for good. BitLocker drives then stay locked until you type their recovery key, and without that key everything on them is lost. Windows Hello (PIN, fingerprint, face) has to be set up again, so know the password of your account. Save the recovery keys outside of this PC first.": "TPM Clear efface définitivement toutes les clés du TPM. Les disques BitLocker restent alors verrouillés jusqu’à la saisie de leur clé de récupération, et sans elle tout leur contenu est perdu. Windows Hello (code PIN, empreinte, visage) est à configurer de nouveau : il faut donc connaître le mot de passe de votre compte. Enregistrez d’abord les clés de récupération ailleurs que sur ce PC.",
+ "Leave it at **None** unless you really want to empty the TPM. With **TPM Clear** the PC restarts one more time on its own.": "Laissez **None**, sauf si vous voulez vraiment vider le TPM. Avec **TPM Clear**, le PC redémarre une fois de plus tout seul.",
+ "The TPM you switch away from is turned off, and everything saved in it is lost.": "Le TPM que vous quittez est désactivé, et tout ce qu’il contient est perdu.",
+ "One of the three areas in which the TPM manages its keys.": "L’une des trois zones dans lesquelles le TPM gère ses clés.",
+ "For SSDs that encrypt themselves. **Enabled** lets a program sign in as the owner of the drive.": "Pour les SSD qui se chiffrent eux-mêmes. Avec **Enabled**, un programme peut s’identifier comme propriétaire du disque.",
+ "Shows a warning at the start after the case was opened. The case needs a switch for it, connected to JCI1 on the board.": "Affiche un avertissement au démarrage après l’ouverture du boîtier. Le boîtier doit avoir un contacteur prévu pour cela, branché sur JCI1 de la carte.",
+ "**Reset** clears the warning after the case was opened.": "**Reset** efface l’avertissement après l’ouverture du boîtier.",
+ "Saves power on the connection to the graphics card while it has nothing to do.": "Économise l’énergie sur la liaison avec la carte graphique quand elle n’a rien à faire.",
+ "How many clock cycles the memory gets for a command. 1N is faster, 2N is easier for the memory.": "Nombre de cycles d’horloge accordés à la mémoire pour une commande. 1N est plus rapide, 2N est plus facile pour la mémoire.",
+ "Aims for the best memory compatibility while the PC starts.": "Vise la meilleure compatibilité avec la mémoire au démarrage du PC.",
+ "The voltage used while the BIOS tunes the memory at the start. More can help with overclocking, but can also make the PC unstable.": "La tension utilisée pendant que le BIOS règle la mémoire au démarrage. Plus peut aider à l’overclocking, mais aussi rendre le PC instable.",
+ "Lets the memory save power while it is not used.": "Permet à la mémoire d’économiser l’énergie quand elle n’est pas utilisée.",
+ "This picture shows the list of **{name}**. The list of your setting has the same values at the same place.": "Cette image montre la liste de **{name}**. La liste de votre réglage contient les mêmes valeurs au même endroit."
 }

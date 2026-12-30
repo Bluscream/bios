@@ -274,5 +274,18 @@
  "This puts every setting back, also the ones you want to keep, such as memory profile, boot order and fan curves. Take photos of them first.": "Это сбросит все настройки, в том числе те, которые вы хотите сохранить: профиль памяти, порядок загрузки и кривые вентиляторов. Сначала сфотографируйте их.",
  "With this protection changed, the processor or the board can get too hot.": "Если изменить эту защиту, процессор или плата могут перегреться.",
  "User guide": "Руководство пользователя",
- "User guide in four languages": "Руководство пользователя на четырёх языках"
+ "User guide in four languages": "Руководство пользователя на четырёх языках",
+ "TPM Clear deletes all keys in the TPM for good. BitLocker drives then stay locked until you type their recovery key, and without that key everything on them is lost. Windows Hello (PIN, fingerprint, face) has to be set up again, so know the password of your account. Save the recovery keys outside of this PC first.": "TPM Clear навсегда удаляет все ключи в TPM. Диски с BitLocker останутся заблокированными, пока вы не введёте ключ восстановления, а без него все данные на них будут потеряны. Windows Hello (PIN-код, отпечаток, лицо) придётся настроить заново, поэтому вы должны знать пароль своей учётной записи. Сначала сохраните ключи восстановления вне этого ПК.",
+ "Leave it at **None** unless you really want to empty the TPM. With **TPM Clear** the PC restarts one more time on its own.": "Оставьте **None**, если вы не хотите действительно очистить TPM. При **TPM Clear** ПК сам перезагрузится ещё раз.",
+ "The TPM you switch away from is turned off, and everything saved in it is lost.": "TPM, от которого вы переключаетесь, отключается, и всё сохранённое в нём теряется.",
+ "One of the three areas in which the TPM manages its keys.": "Одна из трёх областей, в которых TPM управляет своими ключами.",
+ "For SSDs that encrypt themselves. **Enabled** lets a program sign in as the owner of the drive.": "Для SSD, которые шифруют себя сами. При **Enabled** программа может войти как владелец диска.",
+ "Shows a warning at the start after the case was opened. The case needs a switch for it, connected to JCI1 on the board.": "Показывает предупреждение при запуске, если корпус открывали. Для этого в корпусе нужен датчик, подключённый к JCI1 на плате.",
+ "**Reset** clears the warning after the case was opened.": "**Reset** убирает предупреждение после открытия корпуса.",
+ "Saves power on the connection to the graphics card while it has nothing to do.": "Экономит энергию на соединении с видеокартой, пока оно не используется.",
+ "How many clock cycles the memory gets for a command. 1N is faster, 2N is easier for the memory.": "Сколько тактов получает память на одну команду. 1N быстрее, 2N легче для памяти.",
+ "Aims for the best memory compatibility while the PC starts.": "Обеспечивает наилучшую совместимость с памятью при запуске ПК.",
+ "The voltage used while the BIOS tunes the memory at the start. More can help with overclocking, but can also make the PC unstable.": "Напряжение, пока BIOS настраивает память при запуске. Более высокое может помочь при разгоне, но и сделать ПК нестабильным.",
+ "Lets the memory save power while it is not used.": "Позволяет памяти экономить энергию, пока она не используется.",
+ "This picture shows the list of **{name}**. The list of your setting has the same values at the same place.": "На этом снимке список **{name}**. В списке вашей настройки те же значения на тех же местах."
 }

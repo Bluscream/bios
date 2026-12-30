@@ -8,11 +8,11 @@
  * @typedef {'choice' | 'number' | 'voltage' | 'switch' | 'direct' | 'pick' | 'action'} Kind
  * @typedef {{
  *   id: string, name: string, menu: string, kind: Kind, at: Place[], options?: string[], min?: number, max?: number,
- *   list?: { image: string, boxes: Record<string, Box> }, question?: { image: string, box: Box }, risk?: string,
+ *   list?: { image: string, boxes: Record<string, Box>, of?: string }, question?: { image: string, box: Box }, risk?: string,
  *   about?: string, note?: string, after?: string, save?: boolean, needs?: Need,
  *   aliases?: string[], amd?: string[], intel?: string[], similar?: string[], valueAliases?: Record<string, string[]>,
  *   state?: 'hidden' | 'unsupported', where?: string
- * }} Setting amd, intel: what boards for these processors call it; similar: only comparable, found by the search but never by a link; state: why nobody can change it; where: its menu, only in the list of all boards
+ * }} Setting list.of: the picture shows the equal list of this other setting; amd, intel: what boards for these processors call it; similar: only comparable, found by the search but never by a link; state: why nobody can change it; where: its menu, only in the list of all boards
  * @typedef {{
  *   id: string, vendor: string, board: string, boardCode: string, biosDate: string, enterKey: string,
  *   images: Record<string, { src: string, w: number, h: number }>, menus: Record<string, Menu>,
@@ -378,10 +378,11 @@ function change(fw, choice, all) {
   /** @type {Step[]} */
   const steps = [{ ...base, kind: 'pick', text: t('Open **{name}**.', { name }), keys: ['↓', 'Enter'] }];
   if (needsValue(setting)) {
+    const other = setting.list?.of ? [t('This picture shows the list of **{name}**. The list of your setting has the same values at the same place.', { name: setting.list.of })] : [];
     const drawn = [t('Your list can have another order, or more or fewer lines.')];
     steps.push({
       kind: 'value', text: value === null ? t('Choose the value you want.') : t('Choose **{value}**.', { value }), keys: ['↑↓', 'Enter'], target: value ?? name, choice,
-      notes: list ? (value === null ? [possible] : []) : drawn, // a drawing names the values itself
+      notes: list ? [...(value === null ? [possible] : []), ...other] : drawn, // a drawing names the values itself
       ...(list ?? { drawing: drawList(setting, value) }),
     });
   } else {
@@ -450,8 +451,10 @@ const VIEW = { w: 430, h: 330 };
 /** The part of a picture to show on a phone, and the side the arrow comes from. @param {Box} box @param {{ w: number, h: number }} image */
 export function closeUp([x, y, w, h], image) {
   const arrow = x >= 70 ? 'left' : 'right';
-  const wide = w > VIEW.w - 80;
-  const x0 = wide || arrow === 'right' ? x - 70 : x + w / 2 - VIEW.w / 2 - 30;
-  const y0 = y + h / 2 - VIEW.h / 2;
-  return { arrow, w: VIEW.w, h: VIEW.h, x: Math.max(0, Math.min(x0, image.w - VIEW.w)), y: Math.max(0, Math.min(y0, image.h - VIEW.h)) };
+  const scale = Math.max(1, (h + 20) / VIEW.h); // a long list has to fit as a whole
+  const view = { w: VIEW.w * scale, h: VIEW.h * scale };
+  const wide = w > view.w - 80;
+  const x0 = wide || arrow === 'right' ? x - 70 : x + w / 2 - view.w / 2 - 30;
+  const y0 = y + h / 2 - view.h / 2;
+  return { arrow, ...view, x: Math.max(0, Math.min(x0, image.w - view.w)), y: Math.max(0, Math.min(y0, image.h - view.h)) };
 }
