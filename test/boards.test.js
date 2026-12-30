@@ -62,6 +62,16 @@ test('the reason says why a board cannot do it', () => {
   assert.equal(check(msi, choices('#aura=on')).fails[0]?.reason, 'unknown');
 });
 
+test('without a wanted value a board fits if it can change the setting at all', () => {
+  assert.deepEqual(check(other, choices('#fast-boot')).works.map((c) => [c.setting.id, c.value]), [['fast-boot', null]]); // it only has Enabled, which is enough
+  assert.equal(check(other, choices('#fast-boot=disabled')).fails[0]?.reason, 'no-value');
+  assert.deepEqual(check(msi, choices('#docp')).works.map((c) => [c.setting.id, c.value]), [['extreme-memory-profile-xmp', null]]);
+  assert.deepEqual(check(other, choices('#docp')).works.map((c) => [c.setting.id, c.value]), [['ai-overclock-tuner', null]]);
+  assert.equal(check(msi, choices('#game-boost')).fails[0]?.reason, 'hidden'); // not changeable stays not changeable
+  assert.equal(check(other, choices('#secure-boot')).fails[0]?.reason, 'unsupported');
+  assert.equal(check(msi, choices('#aura')).fails[0]?.reason, 'unknown');
+});
+
 test('a board can do a part of what was chosen', () => {
   const { works, fails } = check(other, choices('#xmp=enabled&secure-boot=enabled'));
   assert.deepEqual([works.length, fails.length], [1, 1]);

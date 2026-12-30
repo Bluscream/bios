@@ -74,8 +74,8 @@ export function check(fw, choices) {
       continue;
     }
     const value = needsValue(setting) ? valueOn(setting, choice) : null;
-    if (needsValue(setting) && value === null) result.fails.push({ choice, reason: 'no-value' });
-    else result.works.push({ setting, value });
+    if (needsValue(setting) && choice.value !== null && value === null) result.fails.push({ choice, reason: 'no-value' });
+    else result.works.push({ setting, value }); // without a wanted value, a board fits if it can change the setting at all
   }
   return result;
 }

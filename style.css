@@ -116,6 +116,7 @@ a.card:hover { background: var(--surface-2); }
 .card.off { background: var(--surface-2); box-shadow: none; border: 1px dashed var(--chip-border); gap: 6px; }
 .reason { font-size: 0.9rem; }
 .boards { display: flex; flex-direction: column; gap: 14px; }
+#boards { scroll-margin-top: 8px; } /* a link with settings scrolls here */
 .panel h3.divider { margin: 10px 0 0; padding-top: 14px; border-top: 1px solid var(--hairline); }
 h2:focus { outline: none; }
 

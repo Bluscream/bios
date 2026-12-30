@@ -51,6 +51,36 @@ function boardList(firmwares, choices) {
   ];
 }
 
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
+/** @type {AbortController | undefined} */ let settling;
+
+/** Brings the choice of the board to the top of the window and puts the focus on its heading. @param {HTMLElement} boards @param {boolean} glide move there visibly, for a click */
+function toBoards(boards, glide) {
+  settling?.abort();
+  boards.querySelector('h2')?.focus({ preventScroll: true });
+  boards.scrollIntoView({ behavior: glide && !CALM.matches ? 'smooth' : 'auto', block: 'start' });
+}
+
+/**
+ * Opens the page at the choice of the board, without a glide: the reader has not seen the page yet.
+ * For a while it lines the page up again when the layout still moves, for example when the style sheet or a text comes late.
+ * It stops as soon as the reader touches the page, so it never pulls anyone back.
+ * @param {HTMLElement} boards
+ */
+function openAtBoards(boards) {
+  toBoards(boards, false);
+  const own = new AbortController();
+  settling = own;
+  const watcher = new ResizeObserver(() => boards.scrollIntoView({ block: 'start' }));
+  watcher.observe(document.body);
+  const timer = setTimeout(() => own.abort(), 3000);
+  own.signal.addEventListener('abort', () => {
+    watcher.disconnect();
+    clearTimeout(timer);
+  });
+  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(type, () => own.abort(), { passive: true, signal: own.signal });
+}
+
 wireHeader();
 const app = byId('app');
 try {
@@ -61,14 +91,23 @@ try {
   const fw = catalogue(firmwares);
   const list = h('div', { class: 'boards' });
   const boards = h('section', { class: 'panel', id: 'boards' }, h('h2', { tabindex: '-1' }, t('Which board and BIOS do you have?')), list);
+  let ready = false; // the address names its settings and has no problem that must be answered first, at the top of the page
+  /** Shows what the address asks for. An address that is ready goes straight on to the boards; a click on the page never comes here. */
   const show = () => {
     const { choices, problems } = readLink(fw, location.hash);
-    showBrowse({ fw, app, signal: new AbortController().signal, start: { boards, changed: (now) => {
+    ready = choices.length > 0 && !problems.length; // read before the page puts the settings it understood back into the address
+    showBrowse({ fw, app, signal: new AbortController().signal, start: { boards, toBoards: () => toBoards(boards, true), changed: (now) => {
       list.replaceChildren(...boardList(firmwares, now));
       history.replaceState(null, '', now.length ? writeLink(now) : location.pathname + location.search);
     } } }, choices, problems);
+    history.scrollRestoration = ready ? 'manual' : 'auto'; // else the browser would move the page once more after a step back
+    if (ready) openAtBoards(boards);
   };
-  addEventListener('hashchange', () => { show(); scrollTo(0, 0); });
+  addEventListener('hashchange', () => {
+    show();
+    if (!ready) scrollTo(0, 0);
+  });
+  addEventListener('pageshow', (event) => { if (event.persisted && ready) openAtBoards(boards); }); // a step back that brings the page out of the browser's memory runs no script again
   show();
 } catch (error) {
   app.replaceChildren(h('p', { class: 'panel error' }, `${t('The guide could not be loaded. Reload the page to try again.')} (${String(error)})`));

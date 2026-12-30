@@ -1,6 +1,6 @@
 /** Search, menus and the picker that builds a link. */
 import { copy, h } from './dom.js';
-import { buildGuide, coverage, findValue, manualFor, menuPath, menuText, needsValue, search, slug, writeLink } from './guide.js';
+import { buildGuide, coverage, findValue, manualFor, menuPath, menuText, needsValue, rangeText, search, slug, writeLink } from './guide.js';
 import { t } from './i18n.js';
 import { manualButton } from './manual-view.js';
 
@@ -9,7 +9,7 @@ import { manualButton } from './manual-view.js';
  * @typedef {import('./guide.js').Setting} Setting
  * @typedef {import('./guide.js').Choice} Choice
  * @typedef {import('./guide.js').Problem} Problem
- * @typedef {{ boards: HTMLElement, changed: (choices: Choice[]) => void }} Start the start page: settings of all boards, then the boards
+ * @typedef {{ boards: HTMLElement, changed: (choices: Choice[]) => void, toBoards: () => void }} Start the start page: settings of all boards, then the boards
  * @typedef {{ fw: Firmware, app: HTMLElement, signal: AbortSignal, start?: Start }} View
  */
 
@@ -35,7 +35,7 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
         onclick: () => { picked.delete(c.setting.id); redraw(); },
       }, `${c.setting.name}${c.value === null ? '' : `: ${c.value}`} ×`)))),
       h('div', { class: 'tray-actions' }, copyButton, all
-        ? h('button', { class: 'btn', type: 'button', onclick: () => { all.boards.scrollIntoView(); all.boards.querySelector('h2')?.focus({ preventScroll: true }); } }, t('Choose your board'))
+        ? h('button', { class: 'btn', type: 'button', onclick: all.toBoards }, t('Choose your board'))
         : h('a', { class: 'btn', href: link }, t('Open guide'))),
     );
   }
@@ -52,13 +52,16 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
   /** @param {Setting} setting */
   function values(setting) {
     const now = picked.get(setting.id);
-    if (!needsValue(setting)) return h('div', { class: 'chips' }, h('button', { class: `chip${now ? ' on' : ''}`, type: 'button', 'aria-pressed': String(Boolean(now)), 'data-pick': setting.id, onclick: () => pick(setting, null) }, t('Choose this')));
+    const open = Boolean(now) && now?.value === null;
+    /** Chooses the setting without a value: the guide then shows what can be set. @param {string} label */
+    const alone = (label) => h('button', { class: `chip${open ? ' on' : ''}`, type: 'button', 'aria-pressed': String(open), 'data-pick': setting.id, onclick: () => pick(setting, null) }, label);
+    if (!needsValue(setting)) return h('div', { class: 'chips' }, alone(t('Choose this')));
     if (setting.options) {
-      return h('div', { class: 'chips' }, ...setting.options.map((o) => h('button', {
+      return h('div', { class: 'chips' }, alone(t('Any value')), ...setting.options.map((o) => h('button', {
         class: `chip${now?.value === o ? ' on' : ''}`, type: 'button', 'aria-pressed': String(now?.value === o), 'data-pick': `${setting.id}=${slug(o)}`, onclick: () => pick(setting, o),
       }, o)));
     }
-    const range = setting.max === undefined ? t('a number') : t('{min} to {max}', { min: setting.min ?? 0, max: setting.max });
+    const range = rangeText(setting);
     const error = h('span', { class: 'hint error', role: 'alert' });
     const input = h('input', { class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: now?.value ?? '', placeholder: t('Auto, or {range}', { range }), 'aria-label': t('Value for {name}', { name: setting.name }) });
     const take = h('button', { class: 'btn btn-ghost', type: 'submit' }, t('Choose'));
@@ -67,7 +70,7 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
       const value = findValue(setting, input.value);
       if (value === null) error.textContent = t('Type Auto, or {range}.', { range });
       else pick(setting, value);
-    } }, input, take, error);
+    } }, alone(t('Any value')), input, take, error);
   }
 
   /** Other names of a setting, and its menu when two settings have the same name. @param {Setting} setting */
@@ -83,7 +86,7 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
     const sample = { setting, value: setting.options?.[0] ?? (needsValue(setting) ? 'Auto' : null) };
     const now = picked.get(setting.id);
     const details = h('details', { class: 'setting', name: withPath ? 'found' : 'menu' },
-      h('summary', {}, h('span', { class: 'name' }, setting.name), now && h('span', { class: 'badge on' }, now.value ?? t('Chosen')), setting.risk && h('span', { class: 'badge risk' }, t('Risky')),
+      h('summary', {}, h('span', { class: 'name' }, setting.name), now && h('span', { class: 'badge on' }, now.value ?? (needsValue(setting) ? t('Any value') : t('Chosen'))), setting.risk && h('span', { class: 'badge risk' }, t('Risky')),
         setting.state && h('span', { class: 'badge' }, t('Not changeable')),
         !all && withPath && h('span', { class: 'hint path' }, menuText(fw, setting.menu)), (all || withPath) && under(setting)));
     details.addEventListener('toggle', () => {
@@ -137,10 +140,7 @@ export function showBrowse({ fw, app, start: all }, start, problems) {
         h('p', {}, h('a', { href: `../#${setting.id}` }, t('Look for other boards'))));
     }
     if (setting && problem.kind === 'alone') return h('div', { class: 'panel notice' }, h('p', {}, t('{name} needs a guide of its own, so it was left out here.', { name: setting.name })), h('p', {}, h('a', { href: writeLink([{ setting, value: null }]) }, t('Open the guide for {name}', { name: setting.name }))));
-    if (setting) {
-      const text = problem.kind === 'missing-value' ? t('Which value do you want for {name}?', { name: setting.name }) : t('{name} has no value "{value}". It can be:', { name: setting.name, value: problem.input });
-      return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, text)), values(setting));
-    }
+    if (setting) return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, t('{name} has no value "{value}". It can be:', { name: setting.name, value: problem.input }))), values(setting));
     const text = problem.kind === 'ambiguous' ? t('There is more than one "{name}". Which one do you mean?', { name: problem.input }) : t('There is no setting "{name}" in this guide.', { name: problem.input });
     return h('div', { class: 'panel notice' }, h('p', {}, h('strong', {}, text)),
       problem.suggestions.length ? h('p', { class: 'hint' }, problem.kind === 'ambiguous' ? t('They are in different menus:') : t('Did you mean one of these?')) : h('p', { class: 'hint' }, t('It may have another name, or this board hides it. Try the search.')),

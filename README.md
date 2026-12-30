@@ -8,9 +8,9 @@ Click-through guides that show how to reach and change a BIOS setting, screen by
 |---|---|
 | `E7C81IMS.160` | https://bluscream.github.io/bios/E7C81IMS.160/ |
 
-Add settings to the link to get a guide for exactly those: `…/bios/<firmware>/#setting=value`.
+Add settings to the link to get a guide for exactly those: `…/bios/<firmware>/#setting=value`. Join several with `&`. Without a value (`#setting`) the guide shows the way to the setting and the values to choose from.
 
-The start page asks for the setting first (`…/bios/#setting=value`) and then lists the boards. Boards that cannot change it are below, with the reason.
+The start page asks for the setting first (`…/bios/#setting=value`, or just `#setting`) and then lists the boards. Boards that cannot change it are below, with the reason. A link that already names its settings opens the page at the list of boards.
 
 A board's `data.json` holds what it can change in `settings`. `locked` holds known settings that nobody can change there: `state` is `hidden` (in the BIOS file, not on the screen) or `unsupported`.
 

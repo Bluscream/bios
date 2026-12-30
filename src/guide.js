@@ -20,8 +20,8 @@
  * }} Firmware manual: places in the manuals, from manual.json
  * @typedef {import('./manual-view.js').Ref} Ref
  *
- * @typedef {{ setting: Setting, value: string | null }} Choice value is null when the setting has none or none was given
- * @typedef {{ kind: 'unknown-setting' | 'unknown-value' | 'missing-value' | 'ambiguous' | 'alone' | 'locked', input: string, setting?: Setting, suggestions: Setting[] }} Problem
+ * @typedef {{ setting: Setting, value: string | null }} Choice value is null when the setting has none, or when the reader decides in the BIOS
+ * @typedef {{ kind: 'unknown-setting' | 'unknown-value' | 'ambiguous' | 'alone' | 'locked', input: string, setting?: Setting, suggestions: Setting[] }} Problem
  *
  * @typedef {{ title: string, rows: { name: string, value?: string }[], target: number, popup: boolean }} Drawing
  * @typedef {{
@@ -174,6 +174,12 @@ export function findValue(setting, input) {
 /** @param {Setting} setting */
 export const needsValue = (setting) => setting.kind !== 'action' && setting.kind !== 'pick';
 
+/** The numbers a setting takes, as text. @param {Setting} setting */
+export const rangeText = (setting) => (setting.max === undefined ? t('a number') : t('{min} to {max}', { min: setting.min ?? 0, max: setting.max }));
+
+/** Everything a setting can be set to, as text. @param {Setting} setting */
+const valuesText = (setting) => setting.options?.join(', ') ?? t('Auto, or {range}', { range: rangeText(setting) });
+
 /** Reads the part of the address after the #. @param {Firmware} fw @param {string} hash */
 export function readLink(fw, hash) {
   /** @type {Choice[]} */ const choices = [];
@@ -192,8 +198,8 @@ export function readLink(fw, hash) {
     else if (found.length > 1) problems.push({ kind: 'ambiguous', input: name, suggestions: found });
     else {
       const value = needsValue(setting) && input ? findValue(setting, input) : null;
-      if (needsValue(setting) && value === null) {
-        problems.push({ kind: input ? 'unknown-value' : 'missing-value', input, setting, suggestions: [] });
+      if (needsValue(setting) && input && value === null) { // no value at all is fine: the guide then shows what can be chosen
+        problems.push({ kind: 'unknown-value', input, setting, suggestions: [] });
         continue;
       }
       const same = choices.findIndex((c) => c.setting === setting);
@@ -257,12 +263,20 @@ function drawMenu(fw, menuId, target) {
   return { title: menuText(fw, menuId), rows, target: at - from, popup: false };
 }
 
-/** @param {Setting} setting @param {string} value @returns {Drawing} */
+/** The list of values as text: around the wanted one, or all of them when none is wanted. @param {Setting} setting @param {string | null} value @returns {Drawing} */
 function drawList(setting, value) {
   const options = setting.options ?? [];
+  if (value === null) return { title: setting.name, rows: options.map((name) => ({ name })), target: -1, popup: true };
   const at = options.indexOf(value);
   const from = Math.max(0, Math.min(at - 4, options.length - 9));
   return { title: setting.name, rows: options.slice(from, from + 9).map((name) => ({ name })), target: at - from, popup: true };
+}
+
+/** The smallest box around some boxes. @param {Box[]} boxes @returns {Box} */
+function around(boxes) {
+  const x = Math.min(...boxes.map((b) => b[0]));
+  const y = Math.min(...boxes.map((b) => b[1]));
+  return [x, y, Math.max(...boxes.map((b) => b[0] + b[2])) - x, Math.max(...boxes.map((b) => b[1] + b[3])) - y];
 }
 
 /** Steps from the open menu to another one. @param {Firmware} fw @param {string | null} from @param {string} to @returns {Step[]} */
@@ -337,21 +351,39 @@ function change(fw, choice, all) {
   if (setting.note) notes.push(t(setting.note));
   const where = place ? { image: place.image, box: place.box } : { drawing: drawMenu(fw, setting.menu, setting.name) };
   const base = { notes, choice, target: setting.name, ...where };
+  const { name } = setting;
+  const possible = t('Possible values: {list}.', { list: valuesText(setting) }); // for a link without a value: the reader decides in the BIOS
 
-  if (setting.kind === 'switch') return [{ ...base, kind: 'switch', text: t('Click **{name}** until it is **{value}**.', { name: setting.name, value: value ?? '' }), keys: ['←→↑↓', 'Enter'] }];
-  if (setting.kind === 'number' || setting.kind === 'voltage') {
-    if (value === 'Auto') notes.push(t('This BIOS stores Auto as 0. Check that the line shows **Auto** afterwards.'));
-    return [{ ...base, kind: 'type', text: t('Go to **{name}**, type **{value}** and press Enter.', { name: setting.name, value: value === 'Auto' ? 0 : value ?? '' }), keys: ['↓', ...String(value === 'Auto' ? 0 : value), 'Enter'] }];
+  if (setting.kind === 'switch') {
+    if (value === null) notes.push(possible);
+    return [{ ...base, kind: 'switch', text: value === null ? t('Click **{name}** until it shows the value you want.', { name }) : t('Click **{name}** until it is **{value}**.', { name, value }), keys: ['←→↑↓', 'Enter'] }];
   }
-  const listed = value !== null ? setting.list?.boxes[value] : undefined;
-  const list = setting.list && listed ? { image: setting.list.image, box: listed } : null;
-  if (setting.kind === 'direct') return [{ ...base, ...list, kind: 'value', text: t('Choose **{value}** for {name}.', { name: setting.name, value: value ?? '' }), target: value ?? setting.name, keys: ['Click'] }];
+  if (setting.kind === 'number' || setting.kind === 'voltage') {
+    if (value === null) notes.push(possible, t('For **Auto**, type **0**.'));
+    if (value === null || value === 'Auto') notes.push(t('This BIOS stores Auto as 0. Check that the line shows **Auto** afterwards.'));
+    if (value === null) return [{ ...base, kind: 'type', text: t('Go to **{name}**, type the value you want and press Enter.', { name }), keys: ['↓', 'Enter'] }];
+    const typed = value === 'Auto' ? '0' : value;
+    return [{ ...base, kind: 'type', text: t('Go to **{name}**, type **{value}** and press Enter.', { name, value: typed }), keys: ['↓', ...typed, 'Enter'] }];
+  }
+  const boxes = setting.list?.boxes ?? {};
+  const one = value === null ? undefined : boxes[value];
+  const marked = value === null ? Object.values(boxes) : one ? [one] : []; // without a value the whole list is marked, not one line
+  const list = setting.list && marked.length ? { image: setting.list.image, box: around(marked) } : null;
+  if (setting.kind === 'direct') {
+    if (value === null) return [{ ...base, notes: [...notes, possible], kind: 'value', text: t('Choose the value you want for {name}.', { name }), keys: ['Click'] }];
+    return [{ ...base, ...list, kind: 'value', text: t('Choose **{value}** for {name}.', { name, value }), target: value, keys: ['Click'] }];
+  }
 
   if (value !== null) notes.unshift(t('Does it already show **{value}**? Then there is nothing to change here.', { value }));
   /** @type {Step[]} */
-  const steps = [{ ...base, kind: 'pick', text: t('Open **{name}**.', { name: setting.name }), keys: ['↓', 'Enter'] }];
-  if (value !== null) {
-    steps.push({ kind: 'value', text: t('Choose **{value}**.', { value }), notes: list ? [] : [t('Your list can have another order, or more or fewer lines.')], keys: ['↑↓', 'Enter'], target: value, choice, ...(list ?? { drawing: drawList(setting, value) }) });
+  const steps = [{ ...base, kind: 'pick', text: t('Open **{name}**.', { name }), keys: ['↓', 'Enter'] }];
+  if (needsValue(setting)) {
+    const drawn = [t('Your list can have another order, or more or fewer lines.')];
+    steps.push({
+      kind: 'value', text: value === null ? t('Choose the value you want.') : t('Choose **{value}**.', { value }), keys: ['↑↓', 'Enter'], target: value ?? name, choice,
+      notes: list ? (value === null ? [possible] : []) : drawn, // a drawing names the values itself
+      ...(list ?? { drawing: drawList(setting, value) }),
+    });
   } else {
     const list = setting.kind === 'pick';
     const text = setting.after ? t(setting.after) : list ? t('Choose the entry you want from the list.')

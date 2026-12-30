@@ -18,8 +18,8 @@ function guide(hash) {
   return buildGuide(fw, choices);
 }
 
-/** Every value that the page offers for a setting. @param {Firmware} f @param {import('../src/guide.js').Setting} s */
-const offered = (f, s) => (needsValue(s) ? s.options ?? ['Auto', String(s.max ?? 0.05)] : [null]).map((value) => ({ hash: writeLink([{ setting: s, value }]), value, f }));
+/** Every value that the page offers for a setting; null is the link without a value. @param {Firmware} f @param {import('../src/guide.js').Setting} s */
+const offered = (f, s) => (needsValue(s) ? [null, ...(s.options ?? ['Auto', String(s.max ?? 0.05)])] : [null]).map((value) => ({ hash: writeLink([{ setting: s, value }]), value, f }));
 
 for (const entry of entries) {
   const f = /** @type {Firmware} */ (json(`${entry.id}/data.json`));
@@ -50,10 +50,14 @@ for (const entry of entries) {
             assert.ok(x >= 0 && y >= 0 && w > 10 && h > 10 && x + w <= image.w && y + h <= image.h, `${hash}: highlight outside ${step.image}`);
             const close = closeUp(step.box, image);
             assert.ok(y >= close.y && y + h <= close.y + close.h && x >= close.x && x < close.x + close.w - 100, `${hash}: highlight outside the close-up`);
+          } else if (step.drawing && step.kind === 'value' && value === null) { // the list of a link without a value: every option, none marked
+            assert.equal(step.drawing.target, -1, hash);
+            assert.deepEqual(step.drawing.rows.map((r) => r.name), s.options, hash);
           } else if (step.drawing) {
             assert.ok(step.drawing.rows[step.drawing.target], `${hash}: nothing marked in the drawing`);
             assert.equal(step.drawing.rows[step.drawing.target]?.name, step.target);
           } else assert.ok(['warn', 'enter', 'question', 'done'].includes(step.kind), `${hash}: ${step.kind} shows nothing`);
+          if (value === null) assert.doesNotMatch(step.text + step.notes.join(' '), /\*\*\*\*|undefined|null|Does it already show/, hash);
         }
         seen.push(coverage(steps));
       }
@@ -142,11 +146,12 @@ test('a needed setting comes first', () => {
 });
 
 test('unknown names and values give suggestions', () => {
-  const [wrongName, wrongValue, missing] = readLink(fw, '#fast-bot=disabled&fast-boot=purple&secure-boot').problems;
+  const { choices, problems: [wrongName, wrongValue, ...more] } = readLink(fw, '#fast-bot=disabled&fast-boot=purple&secure-boot');
   assert.equal(wrongName?.kind, 'unknown-setting');
   assert.ok(wrongName?.suggestions.some((s) => s.id === 'fast-boot'));
   assert.equal(wrongValue?.kind, 'unknown-value');
-  assert.equal(missing?.kind, 'missing-value');
+  assert.deepEqual(more, []); // a setting without a value is no problem
+  assert.deepEqual(choices.map((c) => [c.setting.id, c.value]), [['secure-boot', null]]);
   assert.equal(suggest(fw, 'qqqqzzzz').length, 0);
   assert.equal(readLink(fw, '#tcl=99999').problems[0]?.kind, 'unknown-value');
 });
@@ -162,6 +167,58 @@ test('actions are not mixed with other settings', () => {
   const { choices, problems } = readLink(fw, '#restore-defaults&fast-boot=disabled');
   assert.deepEqual(choices.map((c) => c.setting.id), ['fast-boot']);
   assert.equal(problems[0]?.kind, 'alone');
+});
+
+test('a link without a value shows the way and what can be chosen', () => {
+  for (const hash of ['#extreme-memory-profile-xmp', '#xmp', '#Extreme Memory Profile(XMP)', '#xmp=']) {
+    const { choices, problems } = readLink(fw, hash);
+    assert.deepEqual(problems, [], hash);
+    assert.deepEqual(choices.map((c) => [c.setting.id, c.value]), [['extreme-memory-profile-xmp', null]], hash);
+    assert.equal(writeLink(choices), '#extreme-memory-profile-xmp', hash);
+  }
+  assert.equal(readLink(fw, '#fast-boot=purple').problems[0]?.kind, 'unknown-value'); // a wrong value still asks
+
+  /** @param {string} hash @param {string} kind */
+  const step = (hash, kind) => { const found = guide(hash).filter((s) => s.kind === kind).at(-1); assert.ok(found, `${hash}: ${kind}`); return found; };
+  const listed = step('#network-stack', 'value'); // a real picture of the list: all of it is marked, no single line
+  assert.equal(listed.text, 'Choose the value you want.');
+  assert.equal(listed.image, 'net-list');
+  assert.deepEqual(listed.box, [508, 381, 266, 38]);
+  assert.deepEqual(listed.notes, ['Possible values: Disabled, Enabled.']);
+
+  const drawn = step('#memory-try-it', 'value'); // no picture of the list: all options as a drawing
+  assert.equal(drawn.drawing?.rows.length, 37);
+  assert.equal(drawn.drawing?.target, -1);
+
+  assert.deepEqual(guide('#xmp').map((s) => s.kind), guide('#xmp=on').map((s) => s.kind)); // the same way
+  assert.equal(guide('#xmp')[0]?.kind, 'warn'); // warnings stay
+  const notes = guide('#fast-boot').flatMap((s) => s.notes).join(' ');
+  assert.match(notes, /only change this line while \*\*MSI Fast Boot\*\*/); // "needs" notes stay
+  assert.doesNotMatch(notes, /Does it already show/);
+
+  const typed = step('#cpu-ratio', 'type');
+  assert.equal(typed.text, 'Go to **CPU Ratio**, type the value you want and press Enter.');
+  assert.deepEqual(typed.keys, ['↓', 'Enter']);
+  assert.ok(typed.notes.includes('Possible values: Auto, or 0 to 120.'));
+  assert.ok(typed.notes.includes('For **Auto**, type **0**.'));
+  assert.ok(step('#dram-voltage', 'type').notes.includes('Possible values: Auto, or 0.85 to 2.2.'));
+  const switched = step('#ez-led-control', 'switch');
+  assert.equal(switched.text, 'Click **EZ LED Control** until it shows the value you want.');
+  assert.ok(switched.notes.includes('Possible values: On, Off.'));
+  const direct = step('#cpu-fan1-fan-type', 'value');
+  assert.equal(direct.text, 'Choose the value you want for CPU Fan1 Fan Type.');
+  assert.deepEqual(direct.box, [92, 238, 146, 27]); // both buttons, not one of them
+  assert.ok(direct.notes.includes('Possible values: PWM, DC.'));
+});
+
+test('settings with and without a value go into one guide', () => {
+  const { choices, problems } = readLink(fw, '#xmp=on&fast-boot&cpu-ratio&secure-boot=on');
+  assert.deepEqual(problems, []);
+  assert.equal(writeLink(choices), '#extreme-memory-profile-xmp=profile-1&fast-boot&cpu-ratio&secure-boot=enabled');
+  const steps = buildGuide(fw, choices);
+  assert.equal(steps.filter((s) => s.kind === 'save').length, 1);
+  assert.match(steps.find((s) => s.kind === 'save')?.notes[0] ?? '', /only show: \*\*Fast Boot\*\*, \*\*Secure Boot\*\*: Enabled, \*\*CPU Ratio\*\*, \*\*Extreme Memory Profile\(XMP\)\*\*: Profile 1\.$/);
+  assert.deepEqual(steps.filter((s) => s.kind === 'value').map((s) => s.text), ['Choose the value you want.', 'Choose **Enabled**.', 'Choose **Profile 1**.']);
 });
 
 test('a guide that saves nothing does not promise a restart', () => {

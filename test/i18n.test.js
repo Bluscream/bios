@@ -48,7 +48,7 @@ test('every language has every text, with the same values and bold marks', () =>
 test('a guide has the same steps in every language, and keeps the names of the BIOS', () => {
   for (const b of boards) {
     const fw = JSON.parse(read(`${b.id}/data.json`));
-    const { choices } = readLink(fw, '#xmp=on&fast-boot=off&intel-virtualization-tech=on');
+    const { choices } = readLink(fw, '#xmp=on&fast-boot=off&intel-virtualization-tech=on&network-stack&cpu-ratio&ez-led-control&cpu-fan1-fan-type');
     const english = buildGuide(fw, choices);
     for (const l of languages) {
       setLanguage(l, words(l));
