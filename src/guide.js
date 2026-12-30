@@ -5,14 +5,15 @@
  * @typedef {{ image: string, box: Box, scrolled: boolean, row?: number }} Place row: where the line with the name starts, if the box is only a part of it
  * @typedef {{ name: string, parent: string | null, images: string[], at?: Place[], back: Box }} Menu
  * @typedef {{ id: string, value: string, why: 'grey' | 'hidden' | 'fixed' }} Need fixed: grey or missing, the BIOS only says "not available"
+ * @typedef {{ image: string, box: Box, text: string, notes: string[] }} Press a click on a big button, in the words of this board
  * @typedef {'choice' | 'number' | 'voltage' | 'switch' | 'direct' | 'pick' | 'action'} Kind
  * @typedef {{
  *   id: string, key?: string, short?: Record<string, string>, name: string, menu: string, kind: Kind, at: Place[], options?: string[], min?: number, max?: number,
  *   list?: { image: string, boxes: Record<string, Box>, of?: string }, question?: { image: string, box: Box }, risk?: string,
- *   about?: string, note?: string, after?: string, save?: boolean, needs?: Need,
+ *   button?: Record<string, Press & { check?: Press }>, about?: string, note?: string, after?: string, save?: boolean, needs?: Need,
  *   aliases?: string[], amd?: string[], intel?: string[], similar?: string[], valueAliases?: Record<string, string[]>,
  *   state?: 'hidden' | 'unsupported', where?: string
- * }} Setting key: its name in links, the same on every board; short: the names of the options in links; list.of: the picture shows the equal list of this other setting; amd, intel: what boards for these processors call it; similar: only comparable, found by the search but never by a link; state: why nobody can change it; where: its menu, only in the list of all boards
+ * }} Setting button: a second way to set it, with a big button in EZ Mode: by value, and "any" for a link without one; check: what to look at first; key: its name in links, the same on every board; short: the names of the options in links; list.of: the picture shows the equal list of this other setting; amd, intel: what boards for these processors call it; similar: only comparable, found by the search but never by a link; state: why nobody can change it; where: its menu, only in the list of all boards
  * @typedef {{
  *   id: string, vendor: string, board: string, boardCode: string, biosDate: string, enterKey: string,
  *   images: Record<string, { src: string, w: number, h: number }>, menus: Record<string, Menu>,
@@ -25,9 +26,9 @@
  *
  * @typedef {{ title: string, rows: { name: string, value?: string }[], target: number, popup: boolean }} Drawing
  * @typedef {{
- *   kind: 'warn' | 'enter' | 'mode' | 'open' | 'back' | 'pick' | 'value' | 'type' | 'switch' | 'question' | 'save' | 'done',
- *   text: string, notes: string[], keys: string[], image?: string, box?: Box, row?: number, target?: string, drawing?: Drawing, choice?: Choice, menu?: string
- * }} Step
+ *   kind: 'warn' | 'enter' | 'mode' | 'open' | 'back' | 'check' | 'press' | 'pick' | 'value' | 'type' | 'switch' | 'question' | 'save' | 'done',
+ *   text: string, notes: string[], keys: string[], image?: string, box?: Box, row?: number, target?: string, drawing?: Drawing, choice?: Choice, menu?: string, otherWay?: 'menu' | 'button'
+ * }} Step otherWay: the same setting can also be changed there, see buildGuide
  */
 
 import { t } from './i18n.js';
@@ -173,7 +174,7 @@ export function findValue(setting, input) {
     const same = group === ON ? ['on', 'enabled'] : ['off', 'disabled'];
     return options.find((o) => [o, ...(setting.valueAliases?.[o] ?? [])].some((n) => same.includes(compact(n)))) ?? null;
   }
-  const starting = wanted ? options.filter((o) => compact(o).startsWith(wanted) && !cutsNumber(o, input)) : []; // C1 is not the start of C10
+  const starting = wanted ? options.filter((o) => [o, ...(setting.valueAliases?.[o] ?? [])].some((n) => compact(n).startsWith(wanted) && !cutsNumber(n, input))) : []; // C1 is not the start of C10
   return starting.length === 1 ? starting[0] ?? null : null;
 }
 
@@ -251,9 +252,16 @@ export function manualForStep(fw, step) {
   return (topic && fw.manual?.[topic]) || [];
 }
 
-/** Order of the BIOS menus, so that nobody walks the same way twice. @param {Firmware} fw @param {Choice[]} choices */
-function inMenuOrder(fw, choices) {
-  const sorted = [...choices].sort((a, b) => fw.settings.indexOf(a.setting) - fw.settings.indexOf(b.setting));
+/** The big button for a choice, if this guide uses it. @param {Choice} choice @param {boolean} byMenu */
+function buttonFor({ setting, value }, byMenu) {
+  const inMenu = value === null || !setting.list || value in setting.list.boxes;
+  return byMenu && inMenu ? undefined : setting.button?.[value ?? 'any'];
+}
+
+/** Order of the BIOS menus, so that nobody walks the same way twice; the buttons are in EZ Mode, which comes first. @param {Firmware} fw @param {Choice[]} choices @param {boolean} byMenu */
+function inMenuOrder(fw, choices, byMenu) {
+  /** @param {Choice} c */ const place = (c) => (buttonFor(c, byMenu) ? -1 : fw.settings.indexOf(c.setting));
+  const sorted = [...choices].sort((a, b) => place(a) - place(b));
   for (const choice of [...sorted]) {
     const need = sorted.findIndex((c) => c.setting.id === choice.setting.needs?.id);
     const own = sorted.indexOf(choice);
@@ -341,6 +349,16 @@ function walk(fw, from, to) {
   return steps;
 }
 
+/** The steps that change one setting with its big button. @param {Choice} choice @param {Press & { check?: Press }} button @returns {Step[]} */
+function press(choice, button) {
+  /** @type {(kind: 'check' | 'press', on: Press) => Step} */
+  const step = (kind, { image, box, text, notes }) => ({ kind, text: t(text), notes: notes.map((n) => t(n)), keys: ['Click'], image, box, choice, target: choice.setting.name });
+  const last = step('press', button);
+  last.notes.push(t('The button only works with a mouse.'));
+  if (buttonFor(choice, true) === undefined) last.otherWay = 'menu';
+  return [...(button.check ? [step('check', button.check)] : []), last];
+}
+
 /** The steps that change one setting, once its menu is open. @param {Firmware} fw @param {Choice} choice @param {Choice[]} all @returns {Step[]} */
 function change(fw, choice, all) {
   const { setting, value } = choice;
@@ -361,7 +379,8 @@ function change(fw, choice, all) {
   const where = place ? { image: place.image, box: place.box, ...(place.row === undefined ? {} : { row: place.row }) } : { drawing: drawMenu(fw, setting.menu, setting.name) };
   const base = { notes, choice, target: setting.name, ...where };
   const { name } = setting;
-  const possible = t('Possible values: {list}.', { list: valuesText(setting) }); // for a link without a value: the reader decides in the BIOS
+  const listed = setting.button && setting.list ? { ...setting, options: Object.keys(setting.list.boxes) } : setting; // the button can have more
+  const possible = t('Possible values: {list}.', { list: valuesText(listed) }); // for a link without a value: the reader decides in the BIOS
 
   if (setting.kind === 'switch') {
     if (value === null) notes.push(possible);
@@ -385,7 +404,7 @@ function change(fw, choice, all) {
 
   if (value !== null) notes.unshift(t('Does it already show **{value}**? Then there is nothing to change here.', { value }));
   /** @type {Step[]} */
-  const steps = [{ ...base, kind: 'pick', text: t('Open **{name}**.', { name }), keys: ['↓', 'Enter'] }];
+  const steps = [{ ...base, kind: 'pick', text: t('Open **{name}**.', { name }), keys: ['↓', 'Enter'], ...(setting.button ? { otherWay: /** @type {const} */ ('button') } : {}) }];
   if (needsValue(setting)) {
     const other = setting.list?.of ? [t('This picture shows the list of **{name}**. The list of your setting has the same values at the same place.', { name: setting.list.of })] : [];
     const drawn = [t('Your list can have another order, or more or fewer lines.')];
@@ -404,9 +423,9 @@ function change(fw, choice, all) {
   return steps;
 }
 
-/** The whole guide for one or more settings. @param {Firmware} fw @param {Choice[]} choices @returns {Step[]} */
-export function buildGuide(fw, choices) {
-  const sorted = inMenuOrder(fw, choices);
+/** The whole guide for one or more settings. @param {Firmware} fw @param {Choice[]} choices @param {boolean} [byMenu] go through the menus also where a big button in EZ Mode does the same @returns {Step[]} */
+export function buildGuide(fw, choices, byMenu = false) {
+  const sorted = inMenuOrder(fw, choices, byMenu);
   /** @type {Step[]} */ const steps = [];
   const risks = [...new Set(sorted.flatMap((c) => c.setting.risk ?? []))].map((r) => t(fw.risks[r] ?? r));
   if (risks.length) steps.push({ kind: 'warn', text: t('Read this before you start.'), notes: risks, keys: [] });
@@ -421,15 +440,16 @@ export function buildGuide(fw, choices) {
   });
   /** @type {string | null} */ let open = null;
   for (const choice of sorted) {
-    const to = choice.setting.menu;
+    const button = buttonFor(choice, byMenu);
+    const to = button ? 'ez-mode' : choice.setting.menu;
     const ez = to === 'ez-mode';
     if (open === null || (open === 'ez-mode' && !ez)) steps.push(mode(ez));
-    steps.push(...walk(fw, open === 'ez-mode' ? null : open, to), ...change(fw, choice, sorted));
+    steps.push(...walk(fw, open === 'ez-mode' ? null : open, to), ...(button ? press(choice, button) : change(fw, choice, sorted)));
     open = to;
   }
   const saves = sorted.some((c) => c.setting.kind !== 'action' || c.setting.save);
   if (saves) {
-    const list = sorted.map((c) => `**${c.setting.name}**${c.value === null ? '' : `: ${c.value}`}`);
+    const list = sorted.map((c) => `**${c.setting.name}**${c.value === null || buttonFor(c, true) ? '' : `: ${c.value}`}`); // how the BIOS writes a value that only the button has is not known
     const own = sorted.every((c) => c.setting.kind !== 'action');
     steps.push({
       kind: 'save', text: t('Press **F10**. Check the list of changes, then choose **Yes**.'),

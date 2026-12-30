@@ -22,6 +22,7 @@ function texts() {
   for (const b of boards) {
     const fw = /** @type {import('../src/guide.js').Firmware} */ (JSON.parse(read(`${b.id}/data.json`)));
     for (const s of [...fw.settings, ...(fw.locked ?? [])]) for (const text of [s.about, s.note, s.after]) if (text) found.add(text);
+    for (const s of fw.settings) for (const b of Object.values(s.button ?? {})) for (const p of [b, ...(b.check ? [b.check] : [])]) for (const text of [p.text, ...p.notes]) found.add(text);
     for (const text of Object.values(fw.risks)) found.add(text);
   }
   for (const m of /** @type {{ title: string }[]} */ (JSON.parse(read('manuals/index.json')))) found.add(m.title);

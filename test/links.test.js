@@ -96,8 +96,8 @@ test('the links that the owner wrote down work', () => {
   const read = (hash) => readLink(msi, hash).choices.map((c) => `${c.setting.name}=${c.value}`);
   assert.deepEqual(read('#xmp=1&rebar=1'), ['Extreme Memory Profile(XMP)=Enabled', 'Re-Size BAR Support=Enabled']);
   assert.deepEqual(read('#memfreq=2933&aspmpeg=l0sl1&acpower=1&acpower=off'), ['DRAM Frequency=DDR4-2933 (22x100.00x1.33)', 'PEG0 - ASPM=ASPM L0sL1', 'Restore after AC Power Loss=Power off']);
-  assert.equal(msi.settings.find((s) => s.key === 'xmp')?.short && Object.values(msi.settings.find((s) => s.key === 'xmp')?.short ?? {}).includes('2'), false); // 2 stays free for a second profile
-  for (const hash of ['#xmp=2', '#extreme-memory-profile-xmp=profile-2', '#pkgcstate=c1', '#rebar=2']) assert.deepEqual([readLink(msi, hash).choices.length, readLink(msi, hash).problems[0]?.kind], [0, 'unknown-value'], hash);
+  for (const [value, ...names] of [['Disabled', '0', 'off'], ['Enabled', '1', 'on', 'profile-1', 'Profile 1'], ['Profile 2', '2', 'profile-2']]) for (const name of names) assert.deepEqual(read(`#extreme-memory-profile-xmp=${name}`), [`Extreme Memory Profile(XMP)=${value}`], name);
+  for (const hash of ['#xmp=3', '#xmp=profile', '#pkgcstate=c1', '#rebar=2']) assert.deepEqual([readLink(msi, hash).choices.length, readLink(msi, hash).problems[0]?.kind], [0, 'unknown-value'], hash);
   assert.deepEqual(read('#dram-frequency=ddr4-2933'), ['DRAM Frequency=DDR4-2933 (22x100.00x1.33)']); // the start of a value is enough, but not of a number in it
   assert.equal(readLink(msi, '#nosuchkey=1').problems[0]?.kind, 'unknown-setting');
 });

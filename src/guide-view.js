@@ -46,12 +46,13 @@ function drawn(drawing, next) {
 
 /** @param {View} view @param {Choice[]} choices @param {boolean} resume go on at the step from before a reload; a guide that was just chosen starts at its first step, where the warnings are */
 export function showGuide({ fw, app, signal }, choices, resume) {
-  const steps = buildGuide(fw, choices);
   const link = writeLink(choices);
   const key = `bios-guide:${fw.id}:${link}`;
   const names = choices.map((c) => c.setting.name + (c.value === null ? '' : `: ${c.value}`));
   document.title = `${names.join(', ')} · ${t('BIOS guide')}`;
-  if (!resume) memory.write(key, 0);
+  if (!resume) for (const k of [key, `${key}:menu`]) memory.write(k, 0);
+  let byMenu = memory.read(`${key}:menu`) === 1;
+  let steps = buildGuide(fw, choices, byMenu);
   let at = Math.min(memory.read(key), steps.length - 1);
   let whole = !PHONE.matches;
 
@@ -70,6 +71,17 @@ export function showGuide({ fw, app, signal }, choices, resume) {
     draw();
     stage.querySelector('h1')?.focus({ preventScroll: true });
     if (app.getBoundingClientRect().top < 0) app.scrollIntoView();
+  }
+
+  /** Shows the other way to change a setting, from the first step that is different. @param {'menu' | 'button'} way */
+  function change(way) {
+    const before = steps;
+    byMenu = way === 'menu';
+    memory.write(`${key}:menu`, Number(byMenu));
+    steps = buildGuide(fw, choices, byMenu);
+    bar.max = steps.length;
+    at = -1;
+    go(steps.findIndex((s, i) => s.text !== before[i]?.text));
   }
 
   /** @param {Step} step */
@@ -117,6 +129,7 @@ export function showGuide({ fw, app, signal }, choices, resume) {
       h('h1', { tabindex: '-1' }, ...rich(step.text)),
       step.keys.length > 0 && step.kind !== 'enter' ? h('p', { class: 'keys' }, h('span', { class: 'hint' }, `${t('Keys')}: `), ...step.keys.flatMap((k) => [h('kbd', {}, k), ' '])) : '',
       ...body(step).filter((n) => n !== null),
+      step.otherWay ? h('p', {}, h('button', { class: 'btn btn-ghost small other-way', type: 'button', onclick: () => { if (step.otherWay) change(step.otherWay); } }, step.otherWay === 'menu' ? t('Other way: through the menu') : t('Other way: with the big button'))) : '',
       ...(ownNotes ? [] : step.notes.map((n) => h('p', { class: 'note' }, ...rich(n)))),
       manualButton('../manuals/', manualForStep(fw, step), step.kind === 'done' ? t('If the PC does not start') : t('Manual')) ?? '',
     );

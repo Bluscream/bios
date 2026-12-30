@@ -26,6 +26,8 @@ A board's `data.json` holds what it can change in `settings`. `locked` holds kno
 
 A warning (`risk`) opens its guide with a page that must be read first. `needs` names a setting that must have a value before a line can be changed, and why: `grey`, `hidden`, or `fixed` when the BIOS only says "not available".
 
+`button` is a second way to change a setting, with a big button in EZ Mode. The guide starts with it, and its step offers the way through the menu. A value that the list in the menu does not have only gets the button.
+
 ### Link keys
 
 `tools/link-keys.json` holds the short key of every setting, for all boards, and the short values that the generator's rule does not give. Links with them are shared, so never change a key or use it for another setting. A setting that means the same on two boards gets the same key on both. The generator stops when a key is missing or two values of a setting would be the same.

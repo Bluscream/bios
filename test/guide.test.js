@@ -36,7 +36,7 @@ for (const entry of entries) {
         assert.equal(choices.length, 1, hash);
         assert.equal(choices[0]?.setting, s, hash);
         assert.equal(choices[0]?.value, value, hash);
-        const steps = buildGuide(f, choices);
+        for (const steps of [buildGuide(f, choices), ...(s.button ? [buildGuide(f, choices, true)] : [])]) {
         assert.equal(steps.at(-1)?.kind, 'done');
         assert.equal(steps.some((x) => x.kind === 'warn'), Boolean(s.risk), `${hash}: warning`);
         assert.equal(steps[s.risk ? 1 : 0]?.kind, 'enter');
@@ -61,6 +61,7 @@ for (const entry of entries) {
           if (value === null) assert.doesNotMatch(step.text + step.notes.join(' '), /\*\*\*\*|undefined|null|Does it already show/, hash);
         }
         seen.push(coverage(steps));
+        }
       }
       const worst = seen.includes('path-only') ? 'path-only' : seen.includes('list-drawn') ? 'list-drawn' : 'full';
       counts[worst]++;
@@ -99,7 +100,7 @@ test('the examples of the owner work', () => {
   assert.deepEqual(guide('#fast-boot=disabled').map((s) => s.target ?? s.kind), ['enter', 'F7', 'Settings', 'Boot', 'Fast Boot', 'Disabled', 'Yes', 'done']);
   assert.equal(coverage(guide('#network-stack=enabled')), 'full');
   assert.ok(guide('#re-size-bar-support=enabled').some((s) => s.image === 'pcie'));
-  assert.ok(guide('#extreme-memory-profile-xmp=enabled').some((s) => s.target === 'Enabled'));
+  assert.ok(guide('#extreme-memory-profile-xmp=enabled').some((s) => s.kind === 'press'));
 });
 
 test('names and values are forgiving', () => {
@@ -119,7 +120,8 @@ test('a combined link shares the way and saves once', () => {
   const opened = steps.filter((s) => s.kind === 'open').map((s) => s.target);
   assert.equal(new Set(opened).size, opened.length, 'no menu is opened twice');
   assert.deepEqual(steps.filter((s) => s.kind === 'back').map((s) => s.keys.length), [1, 2]);
-  assert.deepEqual(steps.filter((s) => s.kind === 'pick').map((s) => s.target), ['Re-Size BAR Support', 'Network stack', 'Ipv4 PXE Support', 'Fast Boot', 'Extreme Memory Profile(XMP)']);
+  assert.deepEqual(steps.filter((s) => s.kind === 'pick').map((s) => s.target), ['Re-Size BAR Support', 'Network stack', 'Ipv4 PXE Support', 'Fast Boot']);
+  assert.ok(steps.findIndex((s) => s.kind === 'press') < steps.findIndex((s) => s.kind === 'open')); // the big button in EZ Mode comes first
 });
 
 test('every pair of neighbouring menus can be combined', () => {
@@ -218,8 +220,8 @@ test('settings with and without a value go into one guide', () => {
   assert.equal(writeLink(choices), '#xmp=1&fastboot&cpuratio&sb=1');
   const steps = buildGuide(fw, choices);
   assert.equal(steps.filter((s) => s.kind === 'save').length, 1);
-  assert.match(steps.find((s) => s.kind === 'save')?.notes[0] ?? '', /only show: \*\*Fast Boot\*\*, \*\*Secure Boot\*\*: Enabled, \*\*CPU Ratio\*\*, \*\*Extreme Memory Profile\(XMP\)\*\*: Enabled\.$/);
-  assert.deepEqual(steps.filter((s) => s.kind === 'value').map((s) => s.text), ['Choose the value you want.', 'Choose **Enabled**.', 'Choose **Enabled**.']);
+  assert.match(steps.find((s) => s.kind === 'save')?.notes[0] ?? '', /only show: \*\*Extreme Memory Profile\(XMP\)\*\*: Enabled, \*\*Fast Boot\*\*, \*\*Secure Boot\*\*: Enabled, \*\*CPU Ratio\*\*\.$/);
+  assert.deepEqual(steps.filter((s) => s.kind === 'value').map((s) => s.text), ['Choose the value you want.', 'Choose **Enabled**.']);
 });
 
 test('a guide that saves nothing does not promise a restart', () => {
@@ -253,7 +255,7 @@ test('warnings and notes from the manual and the BIOS help are in the guide', ()
   assert.match(notes('#cpu-ratio=40'), /missing unless \*\*CPU Ratio Apply Mode\*\* is set to \*\*All Core\*\*/);
   assert.match(notes('#secure-boot-mode=standard'), /missing unless \*\*Secure Boot\*\* is set to \*\*Enabled\*\*/);
   assert.match(notes('#cpu-fan1-fan-type=dc'), /fan still turns/);
-  assert.match(notes('#xmp=on'), /without XMP/);
+  assert.match(notes('#xmp=on'), /red already\? Then XMP is on/);
 });
 
 test('a list that looks the same as another one uses its picture and says so', () => {
@@ -282,13 +284,27 @@ test('clearing the TPM has its own warning, and settings that are not on the scr
   for (const id of ['device-select', 'hashpolicy', 'dq-dfe-training', 'disable-odt-static']) assert.equal(findSettings(fw, id).length, 0, id);
 });
 
-test('XMP has the two values of the screen, and an old link with a profile explains itself', () => {
-  assert.deepEqual(findSettings(fw, 'xmp')[0]?.options, ['Disabled', 'Enabled']);
-  assert.equal(guide('#xmp=on').find((s) => s.kind === 'value')?.image, 'xmp-list');
-  for (const old of ['profile-1', 'profile-2']) {
-    const { choices, problems } = readLink(fw, `#extreme-memory-profile-xmp=${old}`);
-    assert.equal(choices.length, 0, old);
-    assert.deepEqual(problems.map((p) => [p.kind, p.input, p.setting?.id]), [['unknown-value', old, 'extreme-memory-profile-xmp']], old);
+test('XMP is changed with its big button, or through the menu', () => {
+  assert.deepEqual(findSettings(fw, 'xmp')[0]?.options, ['Disabled', 'Enabled', 'Profile 2']);
+  /** @param {string} hash @param {boolean} [byMenu] */
+  const way = (hash, byMenu) => buildGuide(fw, readLink(fw, hash).choices, byMenu);
+  /** @param {string} hash @param {boolean} [byMenu] */
+  const kinds = (hash, byMenu) => way(hash, byMenu).map((s) => s.kind);
+  for (const hash of ['#xmp', '#xmp=0', '#xmp=1']) {
+    assert.deepEqual(kinds(hash), ['warn', 'enter', 'mode', 'press', 'save', 'done'], hash);
+    assert.deepEqual(kinds(hash, true), ['warn', 'enter', 'mode', 'open', 'pick', 'value', 'save', 'done'], hash);
+    assert.equal(way(hash).find((s) => s.kind === 'press')?.otherWay, 'menu', hash);
+    assert.equal(way(hash, true).find((s) => s.kind === 'pick')?.otherWay, 'button', hash);
+    assert.equal(way(hash, true).find((s) => s.kind === 'value')?.image, 'xmp-list', hash);
+    assert.equal(coverage(way(hash, true)), 'full', hash);
+  }
+  assert.deepEqual(way('#xmp', true).find((s) => s.kind === 'value')?.notes, ['Possible values: Disabled, Enabled.']);
+  for (const byMenu of [false, true]) { // only the button is known for the second profile
+    const steps = way('#xmp=2', byMenu);
+    assert.deepEqual(steps.map((s) => s.kind), ['warn', 'enter', 'mode', 'check', 'press', 'save', 'done']);
+    assert.match(steps[3]?.notes.join(' ') ?? '', /None.*no second profile/);
+    assert.equal(steps[4]?.otherWay, undefined);
+    assert.match(steps[5]?.notes[0] ?? '', /\(XMP\)\*\*\.$/); // not how the BIOS writes the value
   }
 });
 

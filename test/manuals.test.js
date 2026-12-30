@@ -59,7 +59,7 @@ test('a setting has its own section in all languages, its menu, or none', () => 
 });
 
 test('the steps of a guide open the fitting sections', () => {
-  const steps = buildGuide(fw, readLink(fw, '#xmp=on').choices).map((s) => [s.kind, manualForStep(fw, s)[0]?.title ?? '']);
+  const steps = buildGuide(fw, readLink(fw, '#xmp=on').choices, true).map((s) => [s.kind, manualForStep(fw, s)[0]?.title ?? '']);
   /** @param {string} kind */
   const of = (kind) => steps.find(([k]) => k === kind)?.[1];
   assert.equal(of('enter'), 'Entering BIOS Setup');
