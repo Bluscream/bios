@@ -28,7 +28,8 @@ function wanted() {
     // Storage is blocked: use the language of the browser.
   }
   const asked = [new URLSearchParams(location.search).get('lang'), saved, ...navigator.languages.map((l) => l.slice(0, 2))];
-  return asked.find((l) => l && l in LANGUAGES) ?? 'en';
+  const known = Object.keys(LANGUAGES); // not "in": ?lang=constructor is in every object
+  return asked.find((l) => l && known.includes(l)) ?? 'en';
 }
 
 /** @param {string} name */

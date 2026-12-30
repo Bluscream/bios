@@ -19,7 +19,7 @@ export function searchManual(sections, pages, query) {
     const low = plain(text);
     if (done.has(page) || !words.every((w) => low.includes(w))) return;
     const at = Math.max(0, low.indexOf(words[0] ?? '') - 50);
-    const section = sections.findLast((s) => s.page <= page && s.level < 3);
+    const section = sections.filter((s) => s.page <= page && s.level < 3).pop(); // not findLast: browsers from before 2022 lack it
     hits.push({ title: section?.title ?? `Page ${page}`, page, snippet: `${at ? '… ' : ''}${text.slice(at, at + 140).trim()} …` });
   });
   return hits;

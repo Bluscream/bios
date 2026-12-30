@@ -14,7 +14,7 @@ import { openManual } from './manual-view.js';
  */
 
 /** @param {Manual} manual @param {number} page */
-const language = (manual, page) => manual.parts.findLast((p) => page >= p.page)?.lang ?? 'en';
+const language = (manual, page) => manual.parts.filter((p) => page >= p.page).pop()?.lang ?? 'en';
 
 /** @param {Manual} manual @param {{ title: string, page: number, top?: number, bottom?: number }} place @param {string} text */
 function place(manual, place, text) {
@@ -63,7 +63,8 @@ document.title = `${t('Manuals')} · ${t('BIOS guides')}`;
 wireHeader();
 try {
   byId('list').replaceChildren(.../** @type {Manual[]} */ (await getJson('index.json')).map(card));
-  if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+  const wanted = location.hash.slice(1);
+  [...byId('list').children].find((c) => c.id === wanted || encodeURIComponent(c.id) === wanted)?.scrollIntoView(); // compared in both forms: decoding a broken % from the address would throw
 } catch (error) {
   byId('list').replaceChildren(h('p', { class: 'panel error' }, `${t('The list could not be loaded. Reload the page to try again.')} (${String(error)})`));
 }
