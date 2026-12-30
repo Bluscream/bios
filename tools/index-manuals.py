@@ -74,7 +74,7 @@ def link(firmware):
     topics, report = {}, {}
     def add(topic, manual, s):
         have = topics.setdefault(topic, [])
-        if any(r['lang'] == s['lang'] for r in have): return  # manuals.json lists the best manual first
+        if any(r['lang'] == s['lang'] for r in have): return  # the first manual by file name wins, so name the best one first
         have.append(dict(manual=manual['id'], lang=s['lang'], page=s['page'], title=s['title'], top=s['top'], bottom=s['bottom']))
     for manual in MANUALS:
         if firmware['id'] not in manual['firmwares']: continue

@@ -16,6 +16,12 @@ A board's `data.json` holds what it can change in `settings`. `locked` holds kno
 
 ## Development
 
+### Boards
+
+`<firmware>/data.json` and `<firmware>/img/` are made by a generator from a map of the BIOS that is kept outside this repository. Do not edit them by hand: the next run overwrites them. Texts, warnings and "needs" notes for the settings are in the generator's `texts.json`. Only write there what a picture, the manual or the help text of the BIOS proves.
+
+A warning (`risk`) opens its guide with a page that must be read first. `needs` names a setting that must have a value before a line can be changed, and why: `grey`, `hidden`, or `fixed` when the BIOS only says "not available".
+
 ### Languages
 
 The English texts are in the code and in `data.json`. `lang/<language>.json` holds the others, with the English text as the key; a missing one stays English. Names from the BIOS are not translated, because the screens show them in English. The tests list missing and unused texts. For a new language, add its file and a line in `src/i18n.js`. `?lang=de` in the address opens a page in German.
@@ -24,7 +30,9 @@ The English texts are in the code and in `data.json`. `lang/<language>.json` hol
 
 Next to each `manuals/<id>.pdf`, an unchanged copy of the maker's file, is `<id>.json` with its details, sections and text, and `<id>/` with a picture of every page. `tools/index-manuals.py` makes the index, the list of all manuals (`manuals/index.json`) and `<firmware>/manual.json`, which says where a setting, a menu or a step is explained. To add a manual, see the top of that file.
 
-Static files without a build step; GitHub Pages serves the `master` branch.
+### Pages
+
+Static files without a build step; GitHub Pages serves the `master` branch, so a push is live about a minute later. Nothing is loaded from another site. Each page lists its modules in `<link rel="modulepreload">`; a test fails when the list no longer fits the imports. `src/old-browser.js` is a classic script in old syntax on purpose: it tells browsers that cannot run the modules so.
 
 ```sh
 npm ci
