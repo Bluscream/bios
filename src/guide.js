@@ -55,7 +55,7 @@ const compact = (text) => slug(text).replaceAll('-', '');
 const plain = (text) => text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** @param {string} text */
-function decode(text) {
+export function decode(text) {
   try {
     return decodeURIComponent(text);
   } catch (error) {
@@ -439,13 +439,13 @@ export function buildGuide(fw, choices, byMenu = false) {
   return steps;
 }
 
-/** The steps for some choices from opening the BIOS to saving them. @param {Firmware} fw @param {Choice[]} choices @param {boolean} byMenu see buildGuide @returns {Step[]} */
-export function partSteps(fw, choices, byMenu) {
+/** The steps for some choices from opening the BIOS to saving them. @param {Firmware} fw @param {Choice[]} choices @param {boolean} byMenu see buildGuide @param {string} [missed] what to do when the key was tapped too late @returns {Step[]} */
+export function partSteps(fw, choices, byMenu, missed = t('Windows came up instead? Restart (not "Shut down") and start tapping earlier.')) {
   const sorted = inMenuOrder(fw, choices, byMenu);
   /** @type {Step[]} */ const steps = [];
   steps.push({
     kind: 'enter', text: t('Restart the PC. As soon as the screen goes dark, tap **{key}** again and again until the BIOS opens.', { key: keyName(fw.enterKey) }),
-    notes: [t('Windows came up instead? Restart (not "Shut down") and start tapping earlier.')], keys: [fw.enterKey],
+    notes: [missed], keys: [fw.enterKey],
   });
   /** @type {(ez: boolean) => Step} */
   const mode = (ez) => ({

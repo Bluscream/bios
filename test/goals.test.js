@@ -30,7 +30,7 @@ test('every goal gives a whole guide on every board, or says what is missing', (
         for (const kind of ['enter', 'save']) assert.equal(steps.filter((s) => s.kind === kind).length, sets.length, `${g.id}: one ${kind} for every part`);
         assert.equal(steps.at(-2)?.kind, 'look', `${g.id} ends with a look at the result`);
         for (const step of steps) {
-          assert.ok(step.text && !/undefined|null|\{(?!current\})\w+\}/.test(step.text + step.notes.join(' ')), g.id);
+          assert.ok(step.text && !/undefined|null|\{(?!current\}|default\})\w+\}/.test(step.text + step.notes.join(' ')), g.id);
           if (!step.image) continue;
           const image = fw.images[step.image];
           assert.ok(image && step.box, `${g.id}: ${step.image}`);
@@ -50,7 +50,11 @@ test('a goal that touches the TPM, Secure Boot or CSM asks for the BitLocker key
     for (const g of GOALS) {
       const touches = g.phases.some((p) => 'set' in p && p.set.some((i) => TOUCHES_BITLOCKER.includes(i.key)));
       const [, second] = buildGoal(fw, g);
-      assert.equal(second?.kind === 'warn' && /BitLocker.*recovery key/.test(second.notes[g.danger ? 1 : 0] ?? ''), touches || Boolean(g.bitlocker), g.id);
+      const asks = second?.kind === 'warn' ? second.notes.filter((n) => /BitLocker/.test(n)) : [];
+      if (g.id !== 'uefi') { // it switches the encryption off instead of pausing it, see below
+        assert.equal(asks.length, touches || g.bitlocker ? 2 : 0, g.id);
+        if (asks.length) assert.match(second?.notes.slice(g.danger ? 1 : 0).join('\n') ?? '', /^[^\n]*manage-bde -status C:[^\n]*\n[^\n]*recovery key[^\n]*\n[^\n]*manage-bde -protectors -disable C:/, g.id);
+      }
       if (g.danger) assert.match(second?.notes[0] ?? '', /^This can leave Windows unable to start/, g.id);
       if (g.phases.some((p) => 'set' in p && p.set.some((i) => i.key === 'csm')) && g.id !== 'uefi') {
         assert.match(second?.notes.join(' ') ?? '', /msinfo32.*BIOS Mode.*Legacy.*stop here.*Switch Windows from BIOS to UEFI/, g.id);
@@ -93,6 +97,40 @@ test('Windows is prepared before the BIOS is changed, and the commands are the o
   assert.match(uefi.join(' '), /CSM on again does not help/);
 });
 
+test('the conversion to UEFI has one advice about encryption, and expects an error when the key was missed', () => {
+  const steps = buildGoal(msi, goal('uefi'));
+  const before = steps[1]?.notes.join('\n') ?? '';
+  assert.match(before, /manage-bde -status C:[^]*manage-bde -off C:/);
+  assert.doesNotMatch(before, /-protectors|pause/);
+  assert.match(before, /32-bit/);
+  assert.match(steps.find((s) => s.kind === 'enter')?.notes.join(' ') ?? '', /error comes up instead of Windows/);
+  assert.doesNotMatch(steps.flatMap((s) => s.notes).join(' '), /Windows came up instead/);
+  assert.match(buildGoal(msi, goal('vm')).find((s) => s.kind === 'enter')?.notes.join(' ') ?? '', /Windows came up instead/);
+});
+
+test('safe mode has a way out for someone who can not sign in', () => {
+  const steps = buildGoal(msi, goal('ahci'));
+  const at = steps.findIndex((s) => s.notes.some((n) => n.includes('bcdedit /set {current} safeboot minimal')));
+  assert.match(steps.slice(0, at).flatMap((s) => s.notes).join(' '), /sign in with the password instead of the PIN/);
+  assert.match(steps[at]?.notes.join(' ') ?? '', /on a phone/);
+  const after = steps.find((s) => s.notes.some((n) => n.includes('/deletevalue {current} safeboot')))?.notes.join(' ') ?? '';
+  assert.match(after, /Restart[^]*Command Prompt[^]*bcdedit \/deletevalue \{default\} safeboot/);
+});
+
+test('a goal without CSM says what to do about a black screen, and keys for Secure Boot come before Standard', () => {
+  for (const g of GOALS) {
+    const csm = g.phases.some((p) => 'set' in p && p.set.some((i) => i.key === 'csm'));
+    assert.equal(/screen stay black/.test(buildGoal(msi, g)[1]?.notes.join(' ') ?? ''), csm, g.id);
+  }
+  assert.match(buildGoal(msi, goal('anticheat')).flatMap((s) => s.notes).join(' '), /Custom[^.]*Enroll all Factory Default keys[^.]*F10/);
+});
+
+test('every goal uses keys that exist, also for settings that a board may lack', () => {
+  const keys = new Set(Object.values(json('tools/link-keys.json').keys));
+  for (const g of GOALS) for (const p of g.phases) if ('set' in p) for (const i of p.set) assert.ok(keys.has(i.key), `${g.id}: ${i.key}`);
+  for (const key of TOUCHES_BITLOCKER) assert.ok(keys.has(key), key);
+});
+
 test('a board that lacks a setting says which one, and does without the optional ones', () => {
   const poor = { ...msi, settings: msi.settings.filter((s) => !['csm', 'sb', 'cooler', 'tpmdevice'].includes(s.key ?? '')) };
   assert.deepEqual(onBoard(poor, goal('anticheat')).missing.map((i) => i.name), ['Secure Boot']);
@@ -117,6 +155,9 @@ test('links to goals never collide with links to settings', () => {
   assert.equal(new Set(GOALS.map((g) => g.id)).size, GOALS.length);
   for (const fw of [...boards, catalogue(boards)]) for (const s of [...fw.settings, ...(fw.locked ?? [])]) for (const name of [s.key ?? '', s.id, ...namesOf(s)]) assert.notEqual(slug(name), 'goal', s.id);
   for (const g of GOALS) for (const link of [goalLink(g), goalLink(g).toUpperCase(), `${goalLink(g)}&xmp=1`]) assert.equal(readGoal(link)?.goal, g, link);
+  assert.equal(readGoal('#goal=gaming%20')?.goal?.id, 'gaming');
+  assert.equal(readGoal('#goal=%67aming')?.goal?.id, 'gaming');
+  assert.deepEqual(readGoal('#goal=100%'), { goal: undefined, input: '100%' });
   for (const link of ['', '#', '#xmp=1', '#goal', '#mygoal=1']) assert.equal(readGoal(link), null, link);
   assert.deepEqual(readGoal('#goal=__proto__'), { goal: undefined, input: '__proto__' });
   assert.equal(readLink(msi, '#xmp=1&rebar=1').choices.length, 2);
@@ -137,4 +178,20 @@ test('goals have the same steps in every language', () => {
       assert.deepEqual(buildGoal(msi, g).map((s) => [s.kind, s.image, s.notes.length]), english, `${l}: ${g.id}`);
     }
   }
+});
+
+test('commands are the same in every language', () => {
+  /** @param {import('../src/guide.js').Step[]} steps */
+  const commands = (steps) => steps.map((s) => [s.text, ...s.notes].map((n) => [...n.matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1] ?? '').filter((b) => /^(mbr2gpt|bcdedit|manage-bde|reagentc|ipconfig|msinfo32|tpm\.msc|cmd|aka\.ms)/.test(b)).sort()));
+  const all = new Set();
+  for (const g of GOALS) {
+    setLanguage('en', {});
+    const english = commands(buildGoal(msi, g));
+    for (const c of english.flat(2)) all.add(c);
+    for (const l of Object.keys(LANGUAGES).filter((x) => x !== 'en')) {
+      setLanguage(l, json(`lang/${l}.json`));
+      assert.deepEqual(commands(buildGoal(msi, g)), english, `${l}: ${g.id}`);
+    }
+  }
+  assert.ok(all.size >= 13, [...all].join(', ')); // proves that the pattern finds them
 });
